@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}Kontak - Moto 77{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+{% endblock %}
+
+{% block content %}
+<section class="section">
+    <div class="container">
+        <h1 class="judul-halaman">Kontak dan Lokasi</h1>
+        <p class="sub-judul">Kunjungi toko kami atau hubungi lewat WhatsApp.</p>
+
+        <div class="kontak-grid">
+            <div class="kontak-info">
+                <h3>Alamat</h3>
+                <p>{{ toko.alamat }}</p>
+
+                <h3>Jam buka</h3>
+                <p>{{ toko.jam_buka }}</p>
+
+                <h3>WhatsApp</h3>
+                <p><a href="https://wa.me/{{ nomor_wa }}" target="_blank" rel="noopener">Chat di WhatsApp</a></p>
+
+                <a href="https://wa.me/{{ nomor_wa }}?text=Halo%20Moto%2077%2C%20saya%20ingin%20bertanya."
+                   target="_blank" rel="noopener" class="btn btn-wa">Hubungi via WhatsApp</a>
+                <a href="https://www.google.com/maps/dir/?api=1&destination={{ toko.lat }},{{ toko.lng }}"
+                   target="_blank" rel="noopener" class="btn btn-garis-gelap">Rute ke toko</a>
+            </div>
+
+            <div class="kontak-peta">
+                <div id="peta" class="peta"
+                     data-lat="{{ toko.lat }}" data-lng="{{ toko.lng }}"
+                     data-nama="{{ toko.nama }}" data-alamat="{{ toko.alamat }}">
+                    <p class="peta-cadangan">Peta sedang dimuat. Jika tidak tampil, periksa koneksi internet.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+    (function () {
+        var el = document.getElementById('peta');
+        if (!el || typeof L === 'undefined') { return; }
+
+        var lat = parseFloat(el.dataset.lat);
+        var lng = parseFloat(el.dataset.lng);
+        if (isNaN(lat) || isNaN(lng)) { return; }
+
+        el.innerHTML = '';
+
+        var peta = L.map(el, {
+            scrollWheelZoom: false,          // scroll halaman tidak "tersangkut" di peta
+            dragging: !L.Browser.mobile      // di HP, geser jari tetap menggulung halaman
+        }).setView([lat, lng], 16);
+
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        }).addTo(peta);
+
+        // Isi popup dibuat dengan textContent agar aman dari karakter khusus
+        var isi = document.createElement('div');
+        var judul = document.createElement('strong');
+        judul.textContent = el.dataset.nama;
+        isi.appendChild(judul);
+        isi.appendChild(document.createElement('br'));
+        isi.appendChild(document.createTextNode(el.dataset.alamat));
+
+        L.marker([lat, lng]).addTo(peta).bindPopup(isi).openPopup();
+    })();
+</script>
+{% endblock %}

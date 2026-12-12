@@ -1,0 +1,16 @@
+# Lingkungan virtual (bisa dibuat ulang dari requirements.txt)
+venv/
+venv_lama/
+
+# Database lama: berisi akun admin dan data penjualan. JANGAN diunggah.
+*.db
+
+# File rahasia (kunci Supabase). JANGAN diunggah.
+.env
+
+# Foto unit yang diunggah admin lewat dashboard
+static/img/unit-*.jpg
+
+# Cache Python
+__pycache__/
+*.pyc

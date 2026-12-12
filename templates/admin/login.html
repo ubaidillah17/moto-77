@@ -1,0 +1,24 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<div class="login-box">
+    <h1>Login Admin</h1>
+    <p>Masuk untuk mengelola katalog Moto 77.</p>
+
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username"
+               required autofocus autocomplete="username">
+
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password"
+               required autocomplete="current-password">
+
+        <button type="submit" class="btn-admin">Masuk</button>
+    </form>
+</div>
+{% endblock %}

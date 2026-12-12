@@ -1,0 +1,90 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<h1>Dashboard</h1>
+<p class="sapaan">Halo, {{ session.get('admin_username') }}. Selamat datang di panel admin Moto 77.</p>
+
+<div class="kartu-statistik">
+    <div class="statistik">
+        <span class="angka">{{ total_stok }}</span>
+        <span class="label">Total unit tersedia</span>
+    </div>
+    <div class="statistik">
+        <span class="angka">{{ total_model }}</span>
+        <span class="label">Model di katalog</span>
+    </div>
+    <div class="statistik">
+        <span class="angka {% if model_sold > 0 %}merah{% endif %}">{{ model_sold }}</span>
+        <span class="label">Model sold / habis</span>
+    </div>
+</div>
+
+<h2 class="judul-riwayat">Pergerakan unit</h2>
+
+<div class="pilih-rentang">
+    {% for kode, nama in daftar_rentang.items() %}
+    <a href="{{ url_for('admin.dashboard', rentang=kode) }}"
+       class="{% if kode == rentang %}aktif{% endif %}">{{ nama }}</a>
+    {% endfor %}
+</div>
+
+<div class="kartu-statistik">
+    <div class="statistik">
+        <span class="angka">{{ grafik.total_keluar }}</span>
+        <span class="label">Unit terjual</span>
+    </div>
+    <div class="statistik">
+        <span class="angka kecil">{{ grafik.total_pemasukan | rupiah }}</span>
+        <span class="label">Pemasukan penjualan</span>
+    </div>
+    <div class="statistik">
+        <span class="angka">{{ grafik.total_masuk }}</span>
+        <span class="label">Unit masuk (restock)</span>
+    </div>
+</div>
+
+<div class="grafik-kotak">
+        <canvas id="grafikStok" data-grafik='{{ grafik | tojson }}'></canvas>
+</div>
+
+{% if grafik.total_masuk == 0 and grafik.total_keluar == 0 %}
+<p class="catatan">Belum ada pergerakan stok pada rentang ini. Catat restock atau penjualan lewat menu Unit, lalu klik Stok.</p>
+{% endif %}
+
+<a href="{{ url_for('admin.daftar_unit') }}" class="btn-admin kecil">Kelola Unit</a>
+
+<a href="{{ url_for('admin.laporan') }}" class="btn-admin kecil">Unduh Laporan PDF</a>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+    const kanvas = document.getElementById('grafikStok');
+    const data = JSON.parse(kanvas.dataset.grafik);
+
+    if (typeof Chart === 'undefined') {
+        kanvas.outerHTML = '<p class="catatan">Grafik tidak dapat dimuat. Periksa koneksi internet lalu muat ulang halaman.</p>';
+    } else {
+        new Chart(kanvas, {
+            type: 'bar',
+            data: {
+                labels: data.label,
+                datasets: [
+                    { label: 'Unit masuk (restock)', data: data.masuk, backgroundColor: '#16a34a' },
+                    { label: 'Unit keluar (terjual)', data: data.keluar, backgroundColor: '#f97316' }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 } }
+                },
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

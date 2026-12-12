@@ -1,0 +1,128 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Stok {{ p.nama }}{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('admin.daftar_unit') }}" class="tautan-kembali">&larr; Kembali ke daftar unit</a>
+
+<div class="judul-baris">
+    <h1>Stok: {{ p.nama }}</h1>
+    {% if p.stok <= 0 %}
+    <span class="badge badge-sold">SOLD</span>
+    {% else %}
+    <span class="badge badge-ada">Tersedia</span>
+    {% endif %}
+</div>
+
+<div class="kartu-statistik">
+    <div class="statistik">
+        <span class="angka">{{ p.stok }}</span>
+        <span class="label">Stok saat ini</span>
+    </div>
+    <div class="statistik">
+        <span class="angka kecil">{{ p.harga | rupiah }}</span>
+        <span class="label">Harga katalog</span>
+    </div>
+</div>
+
+<div class="dua-kolom">
+
+    <div>
+        {% if p.stok > 0 %}
+        <form method="post" action="{{ url_for('admin.catat_penjualan', unit_id=p.id) }}" class="form-unit">
+            <h2>Catat Penjualan</h2>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <label for="jual_jumlah">Jumlah terjual</label>
+            <input type="number" id="jual_jumlah" name="jumlah" min="1" max="{{ p.stok }}" step="1" value="1" required>
+
+            <label for="jual_harga">Harga jual per unit (Rp, angka saja tanpa titik)</label>
+            <input type="number" id="jual_harga" name="harga" min="1" step="1" value="{{ p.harga }}" required>
+
+            <label for="jual_tanggal">Tanggal penjualan</label>
+            <input type="date" id="jual_tanggal" name="tanggal" value="{{ tanggal_default }}" max="{{ tanggal_default }}" required>
+
+            <label for="jual_catatan">Catatan (opsional)</label>
+            <input type="text" id="jual_catatan" name="catatan" maxlength="200" placeholder="contoh: tunai, transfer, atau nama pembeli">
+
+            <div class="tombol-form">
+                <button type="submit" class="btn-admin kecil">Simpan Penjualan</button>
+            </div>
+        </form>
+        {% else %}
+        <div class="form-unit">
+            <h2>Catat Penjualan</h2>
+            <p class="info-stok">Stok habis. Catat restock dulu sebelum mencatat penjualan.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div>
+        <form method="post" action="{{ url_for('admin.catat_restock', unit_id=p.id) }}" class="form-unit">
+            <h2>Catat Restock</h2>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <label for="rs_jumlah">Jumlah unit masuk</label>
+            <input type="number" id="rs_jumlah" name="jumlah" min="1" step="1" value="1" required>
+
+            <label for="rs_tanggal">Tanggal masuk</label>
+            <input type="date" id="rs_tanggal" name="tanggal" value="{{ tanggal_default }}" max="{{ tanggal_default }}" required>
+
+            <label for="rs_catatan">Catatan (opsional)</label>
+            <input type="text" id="rs_catatan" name="catatan" maxlength="200" placeholder="contoh: kiriman dari supplier">
+
+            <div class="tombol-form">
+                <button type="submit" class="btn-admin kecil">Simpan Restock</button>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+<h2 class="judul-riwayat">Riwayat terakhir</h2>
+
+<div class="tabel-bungkus">
+    <table class="tabel">
+        <thead>
+            <tr>
+                <th>Tanggal</th>
+                <th>Jenis</th>
+                <th>Jumlah</th>
+                <th>Harga/unit</th>
+                <th>Total</th>
+                <th>Catatan</th>
+                <th>Aksi</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in riwayat %}
+            <tr>
+                <td>{{ m.tanggal | tgl }}</td>
+                <td>
+                    {% if m.jenis == 'masuk' %}
+                    <span class="badge badge-masuk">Masuk</span>
+                    {% else %}
+                    <span class="badge badge-keluar">Terjual</span>
+                    {% endif %}
+                </td>
+                <td>{{ m.jumlah }}</td>
+                <td>{{ (m.harga_satuan | rupiah) if m.harga_satuan else '-' }}</td>
+                <td>{{ ((m.jumlah * m.harga_satuan) | rupiah) if m.harga_satuan else '-' }}</td>
+                <td>{{ m.catatan or '' }}</td>
+                <td>
+                    <form method="post" action="{{ url_for('admin.hapus_mutasi', mutasi_id=m.id) }}"
+                          onsubmit="return confirm('Hapus catatan ini? Stok akan disesuaikan otomatis.');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn-hapus">Hapus</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="kosong-info">Belum ada catatan stok untuk unit ini.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

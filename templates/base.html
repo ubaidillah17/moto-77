@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Moto 77 - Toko Sepeda Listrik{% endblock %}</title>
+    <link rel="icon" href="{{ url_for('static', filename='img/moto77.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body class="halaman-{{ request.endpoint }}">
+
+    <a href="#isi" class="lewati">Lewati ke konten</a>
+
+    {% set ep = request.endpoint %}
+    <header class="nav-wrap">
+        <nav class="nav-pill" id="navPill" aria-label="Navigasi utama">
+            <a href="{{ url_for('beranda') }}" class="nav-logo" aria-label="Moto 77, ke beranda">
+                <img src="{{ url_for('static', filename='img/moto77.png') }}" alt=""
+                     width="34" height="34" onerror="this.style.display='none'">
+                <span>MOTO <b>77</b></span>
+            </a>
+
+            <button type="button" class="nav-toggle" id="navToggle"
+                    aria-expanded="false" aria-controls="navMenu" aria-label="Buka menu">
+                <span></span><span></span>
+            </button>
+
+            <div class="nav-menu" id="navMenu">
+                <a href="{{ url_for('beranda') }}" class="{{ 'aktif' if ep == 'beranda' }}">Beranda</a>
+                <a href="{{ url_for('katalog') }}" class="{{ 'aktif' if ep in ('katalog', 'detail_produk') }}">Katalog</a>
+                <a href="{{ url_for('tentang') }}" class="{{ 'aktif' if ep == 'tentang' }}">Tentang</a>
+                <a href="{{ url_for('kontak') }}" class="{{ 'aktif' if ep == 'kontak' }}">Kontak</a>
+                <a href="https://wa.me/{{ nomor_wa }}" target="_blank" rel="noopener" class="nav-cta">Chat WA</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="isi">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <div class="container footer-grid">
+            <div class="footer-merek">
+                <div class="footer-logo">
+                    <img src="{{ url_for('static', filename='img/moto77.png') }}" alt=""
+                         width="40" height="40" onerror="this.style.display='none'">
+                    <span>MOTO <b>77</b></span>
+                </div>
+                <p>Toko sepeda listrik untuk mobilitas yang hemat dan ramah lingkungan.</p>
+            </div>
+            <div>
+                <h4>Menu</h4>
+                <a href="{{ url_for('katalog') }}">Katalog</a>
+                <a href="{{ url_for('tentang') }}">Tentang Kami</a>
+                <a href="{{ url_for('kontak') }}">Kontak</a>
+            </div>
+            <div>
+                <h4>Kunjungi kami</h4>
+                <p>{{ toko.alamat }}</p>
+                <p>{{ toko.jam_buka }}</p>
+            </div>
+        </div>
+        <div class="container footer-bawah">
+            <p>&copy; 2026 Moto 77. Semua hak dilindungi.</p>
+        </div>
+    </footer>
+
+    <a href="https://wa.me/{{ nomor_wa }}?text=Halo%20Moto%2077%2C%20saya%20ingin%20bertanya%20tentang%20sepeda%20listrik."
+       target="_blank" rel="noopener" class="wa-melayang">
+        Chat WhatsApp
+    </a>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

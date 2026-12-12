@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Katalog - Moto 77{% endblock %}
+
+{% block content %}
+<section class="section">
+    <div class="container">
+        <h1 class="judul-halaman">Katalog Sepeda Listrik</h1>
+        <p class="sub-judul">Pilih sepeda listrik yang sesuai kebutuhanmu.</p>
+
+        <div class="grid-produk">
+            {% for p in produk %}
+            <article class="kartu {% if p.stok <= 0 %}kartu-sold{% endif %}">
+                <div class="kartu-foto">
+                    {% if p.gambar %}
+                    <img src="{{ url_for('static', filename='img/' + p.gambar) }}"
+                         alt="{{ p.nama }}" class="kartu-gambar">
+                    {% else %}
+                    <div class="kartu-gambar kosong">Foto belum tersedia</div>
+                    {% endif %}
+
+                    {% if p.stok <= 0 %}
+                    <span class="label-sold">SOLD</span>
+                    {% elif p.stok <= 3 %}
+                    <span class="label-sisa">Sisa {{ p.stok }} unit</span>
+                    {% endif %}
+                </div>
+
+                <div class="kartu-isi">
+                    <h3>{{ p.nama }}</h3>
+                    <p class="harga">{{ p.harga | rupiah }}</p>
+                    <ul class="spek">
+                        <li>Baterai: {{ p.baterai }}</li>
+                        <li>Motor: {{ p.motor }}</li>
+                        <li>Jarak tempuh: {{ p.jarak_tempuh }} km</li>
+                        <li>Kecepatan maks: {{ p.kecepatan_maks }} km/jam</li>
+                    </ul>
+                    <a href="{{ url_for('detail_produk', produk_id=p.id) }}" class="btn btn-kecil">Lihat Detail</a>
+                </div>
+            </article>
+            {% else %}
+            <p>Belum ada produk.</p>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

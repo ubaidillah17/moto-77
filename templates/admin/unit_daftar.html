@@ -1,0 +1,63 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Kelola Unit{% endblock %}
+
+{% block content %}
+<div class="judul-baris">
+    <h1>Kelola Unit</h1>
+    <a href="{{ url_for('admin.tambah_unit') }}" class="btn-admin kecil">+ Tambah Unit</a>
+</div>
+
+<div class="tabel-bungkus">
+    <table class="tabel">
+        <thead>
+            <tr>
+                <th>Foto</th>
+                <th>Nama</th>
+                <th>Harga</th>
+                <th>Stok</th>
+                <th>Status</th>
+                <th>Aksi</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in unit %}
+            <tr>
+                <td>
+                    {% if u.gambar %}
+                    <img src="{{ url_for('static', filename='img/' + u.gambar) }}" alt="" class="thumb">
+                    {% else %}
+                    <div class="thumb kosong">-</div>
+                    {% endif %}
+                </td>
+                <td>{{ u.nama }}</td>
+                <td>{{ u.harga | rupiah }}</td>
+                <td>{{ u.stok }}</td>
+                <td>
+                    {% if u.stok <= 0 %}
+                    <span class="badge badge-sold">SOLD</span>
+                    {% else %}
+                    <span class="badge badge-ada">Tersedia</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="aksi">
+                        <a href="{{ url_for('admin.stok_unit', unit_id=u.id) }}" class="tautan-aksi">Stok</a>
+                        <a href="{{ url_for('admin.edit_unit', unit_id=u.id) }}" class="tautan-aksi">Edit</a>
+                        <form method="post" action="{{ url_for('admin.hapus_unit', unit_id=u.id) }}"
+                              onsubmit="return confirm('Hapus unit ini? Tindakan ini tidak bisa dibatalkan.');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn-hapus">Hapus</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" class="kosong-info">Belum ada unit. Klik "+ Tambah Unit" untuk mulai.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

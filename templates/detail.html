@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}{{ p.nama }} - Moto 77{% endblock %}
+
+{% block content %}
+<section class="section">
+    <div class="container">
+        <a href="{{ url_for('katalog') }}" class="link-kembali">&larr; Kembali ke katalog</a>
+
+        <div class="detail">
+            <div class="detail-gambar {% if p.stok <= 0 %}sold{% endif %}">
+                {% if p.gambar %}
+                <img src="{{ url_for('static', filename='img/' + p.gambar) }}" alt="{{ p.nama }}">
+                {% else %}
+                <div class="gambar-kosong">Foto belum tersedia</div>
+                {% endif %}
+
+                {% if p.stok <= 0 %}
+                <span class="label-sold">SOLD</span>
+                {% elif p.stok <= 3 %}
+                <span class="label-sisa">Sisa {{ p.stok }} unit</span>
+                {% endif %}
+            </div>
+
+            <div class="detail-info">
+                <h1>{{ p.nama }}</h1>
+                <p class="harga besar">{{ p.harga | rupiah }}</p>
+                <p class="deskripsi">{{ p.deskripsi }}</p>
+
+                <table class="tabel-spek">
+                    <tr><th>Baterai</th><td>{{ p.baterai }}</td></tr>
+                    <tr><th>Motor</th><td>{{ p.motor }}</td></tr>
+                    <tr><th>Jarak tempuh</th><td>{{ p.jarak_tempuh }} km sekali charge</td></tr>
+                    <tr><th>Kecepatan maksimal</th><td>{{ p.kecepatan_maks }} km/jam</td></tr>
+                </table>
+
+                {% if p.stok > 0 %}
+                <a href="{{ link_wa }}" target="_blank" rel="noopener" class="btn btn-wa">
+                    Pesan via WhatsApp
+                </a>
+                {% else %}
+                <p class="catatan-sold">Unit ini sedang sold. Hubungi kami untuk info ketersediaan berikutnya.</p>
+                <a href="{{ link_wa }}" target="_blank" rel="noopener" class="btn btn-wa">
+                    Tanya Ketersediaan via WhatsApp
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

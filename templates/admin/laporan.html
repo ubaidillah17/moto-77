@@ -1,0 +1,31 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Laporan{% endblock %}
+
+{% block content %}
+<h1>Laporan Penjualan</h1>
+<p class="sapaan">Unduh laporan PDF berisi ringkasan penjualan dan pemasukan, rincian transaksi, unit terlaris, restock, dan stok saat ini. Laporan ini bisa diberikan kepada owner.</p>
+
+<div class="form-unit">
+    <h2>Pilih periode</h2>
+
+    <form method="get" action="{{ url_for('admin.unduh_laporan') }}">
+        <label for="awal">Dari tanggal</label>
+        <input type="date" id="awal" name="awal" value="{{ awal }}" max="{{ akhir }}" required>
+
+        <label for="akhir">Sampai tanggal</label>
+        <input type="date" id="akhir" name="akhir" value="{{ akhir }}" max="{{ akhir }}" required>
+
+        <div class="tombol-form">
+            <button type="submit" class="btn-admin kecil">Unduh PDF</button>
+        </div>
+    </form>
+
+    <p class="catatan">Atau pilih langsung:</p>
+    <div class="pilih-rentang">
+        {% for nama, a, b in pintasan %}
+        <a href="{{ url_for('admin.unduh_laporan', awal=a, akhir=b) }}">{{ nama }}</a>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

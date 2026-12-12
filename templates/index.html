@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}Moto 77 - Toko Sepeda Listrik{% endblock %}
+
+{% block content %}
+
+<section class="hero-parallax">
+    <div class="hero-latar" aria-hidden="true"></div>
+
+    <div class="container hero-isi">
+        <div class="hero-teks">
+            <p class="hero-kicker">Toko Sepeda Listrik</p>
+            <h1 class="hero-judul">
+                Sepeda listrik untuk
+                <span class="ketik" aria-hidden="true"
+                      data-kata='["kuliah", "kerja", "keliling kota", "akhir pekan"]'></span>
+                <span class="sr-only">semua aktivitasmu</span>
+            </h1>
+            <p class="hero-sub">Hemat, ramah lingkungan, dan siap menemani aktivitas harianmu.</p>
+            <div class="hero-tombol">
+                <a href="{{ url_for('katalog') }}" class="btn">Lihat Katalog</a>
+                <a href="https://wa.me/{{ nomor_wa }}?text=Halo%20Moto%2077%2C%20saya%20ingin%20bertanya."
+                   target="_blank" rel="noopener" class="btn btn-garis">Tanya via WhatsApp</a>
+            </div>
+        </div>
+
+        <div class="hero-depan">
+            {% if unggulan and unggulan[0].gambar %}
+            <img src="{{ url_for('static', filename='img/' + unggulan[0].gambar) }}"
+                 alt="{{ unggulan[0].nama }}">
+            <span class="hero-label">{{ unggulan[0].nama }} | {{ unggulan[0].harga | rupiah }}</span>
+            {% else %}
+            <img src="{{ url_for('static', filename='img/moto77.png') }}" alt="Logo Moto 77"
+                 class="hero-logo" onerror="this.style.display='none'">
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<section class="sec">
+    <div class="container">
+        <h2 class="sec-judul" data-muncul>Kenapa Moto 77?</h2>
+        <p class="sec-sub" data-muncul>Beli sepeda listrik tanpa bingung dan tanpa was-was.</p>
+
+        <div class="grid-3">
+            <div class="fitur" data-muncul>
+                <span class="fitur-no">01</span>
+                <h3>Pilihan lengkap</h3>
+                <p>Berbagai tipe dengan spesifikasi jelas: baterai, motor, jarak tempuh, dan kecepatan.</p>
+            </div>
+            <div class="fitur" data-muncul>
+                <span class="fitur-no">02</span>
+                <h3>Konsultasi mudah</h3>
+                <p>Tanya langsung lewat WhatsApp sebelum membeli, tanpa harus datang ke toko.</p>
+            </div>
+            <div class="fitur" data-muncul>
+                <span class="fitur-no">03</span>
+                <h3>Dukungan purna jual</h3>
+                <p>Kami siap membantu setelah pembelian. Hubungi kami kapan pun ada kendala.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% if unggulan %}
+<section class="sec sec-abu">
+    <div class="container">
+        <h2 class="sec-judul" data-muncul>Unit unggulan</h2>
+        <p class="sec-sub" data-muncul>Unit yang saat ini tersedia di toko kami.</p>
+
+        <div class="grid-produk">
+            {% for p in unggulan %}
+            <article class="kartu" data-muncul>
+                <div class="kartu-foto">
+                    {% if p.gambar %}
+                    <img src="{{ url_for('static', filename='img/' + p.gambar) }}"
+                         alt="{{ p.nama }}" class="kartu-gambar">
+                    {% else %}
+                    <div class="kartu-gambar kosong">Foto belum tersedia</div>
+                    {% endif %}
+                    {% if p.stok <= 3 %}
+                    <span class="label-sisa">Sisa {{ p.stok }} unit</span>
+                    {% endif %}
+                </div>
+                <div class="kartu-isi">
+                    <h3>{{ p.nama }}</h3>
+                    <p class="harga">{{ p.harga | rupiah }}</p>
+                    <ul class="spek">
+                        <li>Jarak tempuh: {{ p.jarak_tempuh }} km</li>
+                        <li>Kecepatan maks: {{ p.kecepatan_maks }} km/jam</li>
+                    </ul>
+                    <a href="{{ url_for('detail_produk', produk_id=p.id) }}" class="btn btn-kecil">Lihat Detail</a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+
+        <p class="tengah" data-muncul>
+            <a href="{{ url_for('katalog') }}" class="btn btn-garis-gelap">Lihat semua unit</a>
+        </p>
+    </div>
+</section>
+{% endif %}
+
+<section class="cta">
+    <div class="container cta-isi" data-muncul>
+        <h2>Masih ragu memilih?</h2>
+        <p>Ceritakan kebutuhanmu, kami bantu pilihkan sepeda listrik yang paling cocok.</p>
+        <a href="https://wa.me/{{ nomor_wa }}?text=Halo%20Moto%2077%2C%20saya%20butuh%20rekomendasi%20sepeda%20listrik."
+           target="_blank" rel="noopener" class="btn btn-putih">Minta Rekomendasi via WhatsApp</a>
+    </div>
+</section>
+
+{% endblock %}

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{% block title %}Admin{% endblock %} - Moto 77</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+</head>
+<body>
+
+    {% if session.get('admin_id') %}
+    <header class="admin-bar">
+        <span class="admin-logo">MOTO <span>77</span> &middot; Admin</span>
+        <nav class="admin-menu">
+            <a href="{{ url_for('admin.dashboard') }}">Dashboard</a>
+            <a href="{{ url_for('admin.daftar_unit') }}">Unit</a>
+            <a href="{{ url_for('admin.laporan') }}">Laporan</a>
+            <a href="{{ url_for('beranda') }}" target="_blank">Lihat Website</a>
+        </nav>
+        <form method="post" action="{{ url_for('admin.logout') }}" class="form-keluar">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <span class="nama-admin">{{ session.get('admin_username') }}</span>
+            <button type="submit" class="btn-keluar">Keluar</button>
+        </form>
+    </header>
+    {% endif %}
+
+    <main class="admin-isi">
+        {% with pesan = get_flashed_messages(with_categories=true) %}
+            {% for kategori, teks in pesan %}
+            <div class="notif {{ kategori }}">{{ teks }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+</body>
+</html>
