@@ -26,7 +26,7 @@
             <tr>
                 <td>
                     {% if u.get('gambar') %}
-                    <img src="{{ u.get('gambar') | foto_url }}" alt="" class="thumb">
+                    <img src="{{ u.gambar | foto_url }}" alt="" class="thumb">
                     {% else %}
                     <div class="thumb kosong">-</div>
                     {% endif %}
@@ -62,3 +62,4 @@
     </table>
 </div>
 {% endblock %}
+<!-- Railway deploy check -->
