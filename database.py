@@ -11,14 +11,15 @@ BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 # Waktu Indonesia Barat (WIB = UTC+7)
 WIB = timezone(timedelta(hours=7))
 
-SUPABASE_URL = os.getenv("SUPABASE_URL").strip().rstrip("/")
-SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY").strip()
+SUPABASE_URL = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
+SUPABASE_SECRET_KEY = (os.getenv("SUPABASE_SECRET_KEY") or "").strip()
+
 BUCKET = "unit-foto"
 
-if not (SUPABASE_URL and SUPABASE_SECRET_KEY):
+if not SUPABASE_URL or not SUPABASE_SECRET_KEY:
     raise RuntimeError(
-        "Isian Supabase di file .env belum lengkap. Pastikan SUPABASE_URL dan "
-        "SUPABASE_SECRET_KEY sudah terisi."
+        "Konfigurasi Supabase belum lengkap. Pastikan "
+        "SUPABASE_URL dan SUPABASE_SECRET_KEY sudah diatur."
     )
 
 _db = None
