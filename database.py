@@ -1,12 +1,27 @@
 import os
-import sqlite3
 from datetime import datetime, timedelta, timezone
 
+from dotenv import load_dotenv
+from supabase import create_client
+
+load_dotenv()
+
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-DB_PATH = os.path.join(BASE_DIR, "moto77.db")
 
 # Waktu Indonesia Barat (WIB = UTC+7)
 WIB = timezone(timedelta(hours=7))
+
+SUPABASE_URL = os.getenv("SUPABASE_URL").strip().rstrip("/")
+SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY").strip()
+BUCKET = "unit-foto"
+
+if not (SUPABASE_URL and SUPABASE_SECRET_KEY):
+    raise RuntimeError(
+        "Isian Supabase di file .env belum lengkap. Pastikan SUPABASE_URL dan "
+        "SUPABASE_SECRET_KEY sudah terisi."
+    )
+
+_db = None
 
 
 def hari_ini():
@@ -15,52 +30,39 @@ def hari_ini():
 
 
 def get_db():
-    """Membuka koneksi ke database."""
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row  # supaya kolom bisa dipanggil dengan nama
-    return conn
+    """Klien Supabase untuk server (memakai kunci rahasia). Dibuat sekali, dipakai ulang."""
+    global _db
+    if _db is None:
+        _db = create_client(SUPABASE_URL, SUPABASE_SECRET_KEY)
+    return _db
 
 
-def init_db():
-    """Membuat tabel kalau belum ada."""
-    db = get_db()
+def foto_url(nama):
+    """Mengubah nama file foto menjadi alamat publiknya di Supabase Storage."""
+    if not nama:
+        return ""
+    return SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/" + nama
 
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS produk (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nama TEXT NOT NULL,
-            harga INTEGER NOT NULL,
-            deskripsi TEXT,
-            baterai TEXT,
-            motor TEXT,
-            jarak_tempuh INTEGER,
-            kecepatan_maks INTEGER,
-            gambar TEXT
-        )
-    """)
 
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS admin (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT NOT NULL UNIQUE,
-            password_hash TEXT NOT NULL
-        )
-    """)
+def ambil_semua(bangun_query, ukuran=1000):
+    """Mengambil SEMUA baris, halaman demi halaman (Supabase membatasi 1000 baris per permintaan).
+    bangun_query: fungsi tanpa argumen yang mengembalikan query baru yang sudah diurutkan."""
+    hasil = []
+    awal = 0
+    while True:
+        data = bangun_query().range(awal, awal + ukuran - 1).execute().data
+        hasil.extend(data)
+        if len(data) < ukuran:
+            return hasil
+        awal += ukuran
 
-    # Catatan pergerakan stok (unit masuk / unit keluar)
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS mutasi (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            produk_id INTEGER NOT NULL,
-            jenis TEXT NOT NULL CHECK (jenis IN ('masuk', 'keluar')),
-            jumlah INTEGER NOT NULL CHECK (jumlah > 0),
-            harga_satuan INTEGER,
-            tanggal TEXT NOT NULL,
-            catatan TEXT,
-            dibuat_pada TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (produk_id) REFERENCES produk(id)
-        )
-    """)
 
-    db.commit()
-    db.close()
+def semua_unit():
+    """Semua unit beserta stoknya (dari view produk_stok), urut berdasarkan id."""
+    return ambil_semua(lambda: get_db().table("produk_stok").select("*").order("id"))
+
+
+def satu_unit(unit_id):
+    """Satu unit beserta stoknya, atau None kalau tidak ada."""
+    data = get_db().table("produk_stok").select("*").eq("id", unit_id).limit(1).execute().data
+    return data[0] if data else None

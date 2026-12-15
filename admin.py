@@ -1,16 +1,19 @@
 import hmac
+import io
 import os
 import secrets
 import time
 import warnings
+from datetime import date, datetime, timedelta, timezone
 from functools import wraps
-from datetime import date, datetime, timedelta
 
-from flask import (Blueprint, render_template, request, redirect,url_for, session, flash, abort, send_file)
+from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, session, url_for)
 from PIL import Image, ImageOps
-from werkzeug.security import check_password_hash
+from httpx import HTTPError
+from postgrest import APIError
+from werkzeug.security import check_password_hash, generate_password_hash
 
-from database import BASE_DIR, WIB, get_db, hari_ini
+from database import (BUCKET, WIB, ambil_semua, get_db, hari_ini, satu_unit, semua_unit)
 from laporan import buat_laporan
 
 # Tolak gambar dengan jumlah piksel yang tidak masuk akal (gambar "bom")
@@ -20,19 +23,7 @@ warnings.simplefilter("error", Image.DecompressionBombWarning)
 # Semua alamat di file ini diawali /admin
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
-FOLDER_FOTO = os.path.join(BASE_DIR, "static", "img")
-os.makedirs(FOLDER_FOTO, exist_ok=True)
 FORMAT_DIIZINKAN = {"JPEG", "PNG", "WEBP"}
-
-# Query: data unit + stok yang dihitung dari tabel mutasi
-SQL_UNIT = """
-    SELECT p.*,
-           COALESCE(SUM(CASE m.jenis WHEN 'masuk' THEN m.jumlah
-                                     WHEN 'keluar' THEN -m.jumlah END), 0) AS stok
-    FROM produk p
-    LEFT JOIN mutasi m ON m.produk_id = p.id
-"""
-
 
 # ---------- Penjaga: hanya admin yang sudah login ----------
 def login_required(view):
@@ -66,15 +57,16 @@ def sisipkan_csrf():
 
 # ---------- Fungsi bantu: foto ----------
 def simpan_foto(berkas):
-    """Memeriksa, mengecilkan, lalu menyimpan foto.
-    Mengembalikan nama file baru, atau None kalau file bukan gambar yang valid."""
+    """Memeriksa, mengecilkan, lalu mengunggah foto ke Supabase Storage.
+    Mengembalikan (nama_file, None) bila berhasil, atau (None, pesan_galat) bila gagal."""
+    galat_foto = "Foto tidak valid. Gunakan file JPG, PNG, atau WEBP yang tidak rusak."
     try:
         img = Image.open(berkas.stream)
         if img.format not in FORMAT_DIIZINKAN:
-            return None
+            return None, galat_foto
         img.load()  # membaca seluruh gambar; error kalau file rusak
     except Exception:
-        return None
+        return None, galat_foto
 
     img = ImageOps.exif_transpose(img)  # luruskan orientasi foto dari HP
 
@@ -89,22 +81,31 @@ def simpan_foto(berkas):
 
     img.thumbnail((1200, 1200))  # sisi terpanjang maksimal 1200 piksel
 
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=85, optimize=True)
+
     # Nama file dibuat acak, nama asli dari pengunggah tidak dipakai sama sekali
     nama = "unit-" + secrets.token_hex(8) + ".jpg"
-    img.save(os.path.join(FOLDER_FOTO, nama), "JPEG", quality=85, optimize=True)
-    return nama
+    try:
+        get_db().storage.from_(BUCKET).upload(
+            nama, buf.getvalue(),
+            {"content-type": "image/jpeg", "cache-control": "31536000"})
+    except Exception:
+        current_app.logger.exception("Gagal mengunggah foto ke Supabase Storage")
+        return None, "Foto gagal diunggah ke penyimpanan. Coba lagi sebentar lagi."
+    return nama, None
 
 
 def hapus_foto(nama):
-    """Menghapus file foto hasil unggahan (hanya file berawalan 'unit-')."""
+    """Menghapus foto unit dari Supabase Storage (hanya file berawalan 'unit-')."""
     if not nama:
         return
     nama = os.path.basename(nama)
     if nama.startswith("unit-"):
         try:
-            os.remove(os.path.join(FOLDER_FOTO, nama))
-        except OSError:
-            pass
+            get_db().storage.from_(BUCKET).remove([nama])
+        except Exception:
+            current_app.logger.exception("Gagal menghapus foto %s", nama)
 
 
 # ---------- Fungsi bantu: form ----------
@@ -157,27 +158,97 @@ def baca_form(form):
     return data, galat
 
 
-# ---------- Halaman: login, logout, dashboard ----------
+def baca_tanggal(teks):
+    """Memeriksa tanggal (format 2026-12-11). None kalau tidak valid atau di masa depan."""
+    try:
+        d = datetime.strptime((teks or "").strip(), "%Y-%m-%d").date()
+    except ValueError:
+        return None
+    if d.year < 2020 or d.isoformat() > hari_ini():
+        return None
+    return d.isoformat()
+
+
+# ---------- Halaman: login, logout ----------
+# Pengunci login: setelah terlalu banyak percobaan gagal, login dikunci sementara
+BATAS_GAGAL_AKUN = 5      # gagal login pada satu username
+BATAS_GAGAL_IP = 30       # gagal login dari satu alamat IP
+JENDELA_MENIT = 15        # dihitung dalam rentang waktu ini
+
+# Hash palsu: dipakai agar waktu respons sama, baik username-nya ada maupun tidak
+HASH_PALSU = generate_password_hash(secrets.token_hex(16))
+
+
+def alamat_klien():
+    """Alamat IP pengunjung (di belakang proxy hosting dibaca dari X-Forwarded-For)."""
+    teruskan = request.headers.get("X-Forwarded-For", "")
+    return (teruskan.split(",")[0].strip() or request.remote_addr or "")[:45]
+
+
+def waktu_utc(menit_lalu):
+    """Waktu 'menit_lalu' menit yang lalu, dalam format UTC untuk filter database."""
+    t = datetime.now(timezone.utc) - timedelta(minutes=menit_lalu)
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def terkunci(db, username, ip):
+    """True kalau username atau alamat IP ini sudah terlalu sering gagal login."""
+    batas = waktu_utc(JENDELA_MENIT)
+    gagal_akun = db.table("login_gagal").select("id").eq("username", username) \
+        .gte("waktu", batas).limit(BATAS_GAGAL_AKUN).execute().data
+    if len(gagal_akun) >= BATAS_GAGAL_AKUN:
+        return True
+    if ip:
+        gagal_ip = db.table("login_gagal").select("id").eq("ip", ip) \
+            .gte("waktu", batas).limit(BATAS_GAGAL_IP).execute().data
+        if len(gagal_ip) >= BATAS_GAGAL_IP:
+            return True
+    return False
+
+
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if "admin_id" in session:
         return redirect(url_for("admin.dashboard"))
 
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        password = request.form.get("password", "")
+        username = request.form.get("username", "").strip().lower()[:30]
+        password = request.form.get("password", "")[:200]
+        ip = alamat_klien()
 
-        db = get_db()
-        admin = db.execute(
-            "SELECT * FROM admin WHERE username = ?", (username,)
-        ).fetchone()
-        db.close()
+        try:
+            db = get_db()
 
-        if admin and check_password_hash(admin["password_hash"], password):
-            session.clear()
-            session["admin_id"] = admin["id"]
-            session["admin_username"] = admin["username"]
-            return redirect(url_for("admin.dashboard"))
+            if terkunci(db, username, ip):
+                time.sleep(1)
+                flash("Terlalu banyak percobaan login yang gagal. Coba lagi dalam "
+                      + str(JENDELA_MENIT) + " menit.", "error")
+                return render_template("admin/login.html")
+
+            data = []
+            if username:
+                data = db.table("admin").select("id,username,password_hash") \
+                    .eq("username", username).limit(1).execute().data
+            admin = data[0] if data else None
+
+            # Pemeriksaan password selalu dijalankan, supaya waktu respons
+            # tidak membocorkan apakah username tersebut ada.
+            cocok = check_password_hash(admin["password_hash"] if admin else HASH_PALSU, password)
+
+            if admin and cocok:
+                db.table("login_gagal").delete().eq("username", username).execute()
+                session.clear()
+                session.permanent = True
+                session["admin_id"] = admin["id"]
+                session["admin_username"] = admin["username"]
+                return redirect(url_for("admin.dashboard"))
+
+            db.table("login_gagal").insert({"username": username, "ip": ip}).execute()
+            db.table("login_gagal").delete().lt("waktu", waktu_utc(24 * 60)).execute()  # bersihkan catatan lama
+        except (APIError, HTTPError):
+            current_app.logger.exception("Login: gagal menghubungi Supabase")
+            flash("Layanan sedang tidak dapat dihubungi. Coba lagi sebentar lagi.", "error")
+            return render_template("admin/login.html")
 
         time.sleep(1)  # memperlambat tebak-tebakan password
         flash("Username atau password salah.", "error")
@@ -216,7 +287,7 @@ def batas_rentang(kode):
     return akhir - timedelta(days=6), akhir, "hari"
 
 
-def deret_waktu(db, awal, akhir, per):
+def deret_waktu(awal, akhir, per):
     """Menghitung unit masuk, unit terjual, dan pemasukan per hari atau per bulan."""
     # Daftar semua periode, termasuk yang kosong, supaya grafik tidak bolong
     kunci = []
@@ -236,26 +307,24 @@ def deret_waktu(db, awal, akhir, per):
 
     # Tanggal disimpan sebagai 2026-12-11. Untuk per bulan, ambil 7 karakter pertama (2026-12).
     panjang = 10 if per == "hari" else 7
-    baris = db.execute(f"""
-        SELECT substr(tanggal, 1, {panjang}) AS periode, jenis,
-               SUM(jumlah) AS unit,
-               SUM(jumlah * COALESCE(harga_satuan, 0)) AS uang
-        FROM mutasi
-        WHERE tanggal BETWEEN ? AND ?
-        GROUP BY periode, jenis
-    """, (awal.isoformat(), akhir.isoformat())).fetchall()
+    baris = ambil_semua(lambda: get_db().table("mutasi")
+                        .select("tanggal,jenis,jumlah,harga_satuan")
+                        .gte("tanggal", awal.isoformat())
+                        .lte("tanggal", akhir.isoformat())
+                        .order("id"))
 
     masuk = {k: 0 for k in kunci}
     keluar = {k: 0 for k in kunci}
     uang = {k: 0 for k in kunci}
     for b in baris:
-        if b["periode"] not in masuk:
+        k = b["tanggal"][:panjang]
+        if k not in masuk:
             continue
         if b["jenis"] == "masuk":
-            masuk[b["periode"]] = b["unit"]
+            masuk[k] += b["jumlah"]
         else:
-            keluar[b["periode"]] = b["unit"]
-            uang[b["periode"]] = b["uang"]
+            keluar[k] += b["jumlah"]
+            uang[k] += b["jumlah"] * (b["harga_satuan"] or 0)
 
     if per == "hari":
         label = [k[8:10] + "/" + k[5:7] for k in kunci]
@@ -280,11 +349,9 @@ def dashboard():
     if rentang not in DAFTAR_RENTANG:
         rentang = "7"
 
-    db = get_db()
-    unit = db.execute(SQL_UNIT + " GROUP BY p.id").fetchall()
+    unit = semua_unit()
     awal, akhir, per = batas_rentang(rentang)
-    grafik = deret_waktu(db, awal, akhir, per)
-    db.close()
+    grafik = deret_waktu(awal, akhir, per)
 
     return render_template(
         "admin/dashboard.html",
@@ -301,9 +368,7 @@ def dashboard():
 @bp.route("/unit")
 @login_required
 def daftar_unit():
-    db = get_db()
-    unit = db.execute(SQL_UNIT + " GROUP BY p.id ORDER BY p.id DESC").fetchall()
-    db.close()
+    unit = sorted(semua_unit(), key=lambda u: -u["id"])
     return render_template("admin/unit_daftar.html", unit=unit)
 
 
@@ -320,10 +385,10 @@ def tambah_unit():
         nama_foto = ""
         berkas = request.files.get("foto")
         if berkas and berkas.filename and not galat:
-            nama_foto = simpan_foto(berkas)
-            if nama_foto is None:
+            nama_foto, alasan = simpan_foto(berkas)
+            if alasan:
                 nama_foto = ""
-                galat.append("Foto tidak valid. Gunakan file JPG, PNG, atau WEBP yang tidak rusak.")
+                galat.append(alasan)
 
         if galat:
             for g in galat:
@@ -332,21 +397,27 @@ def tambah_unit():
                                    isian=request.form, judul="Tambah Unit")
 
         db = get_db()
-        cur = db.execute("""
-            INSERT INTO produk
-            (nama, harga, deskripsi, baterai, motor, jarak_tempuh, kecepatan_maks, gambar)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """, (data["nama"], data["harga"], data["deskripsi"], data["baterai"],
-              data["motor"], data["jarak_tempuh"], data["kecepatan_maks"], nama_foto))
+        id_baru = None
+        try:
+            baru = db.table("produk").insert({**data, "gambar": nama_foto}).execute().data[0]
+            id_baru = baru["id"]
+            if stok_awal > 0:
+                db.table("mutasi").insert({
+                    "produk_id": id_baru, "jenis": "masuk", "jumlah": stok_awal,
+                    "tanggal": hari_ini(), "catatan": "Stok awal",
+                }).execute()
+        except Exception:
+            current_app.logger.exception("Gagal menyimpan unit baru")
+            if id_baru is not None:
+                try:
+                    db.table("produk").delete().eq("id", id_baru).execute()
+                except Exception:
+                    current_app.logger.exception("Gagal membatalkan unit %s", id_baru)
+            hapus_foto(nama_foto)
+            flash("Unit gagal disimpan ke database. Coba lagi sebentar lagi.", "error")
+            return render_template("admin/unit_form.html", p=None,
+                                   isian=request.form, judul="Tambah Unit")
 
-        if stok_awal > 0:
-            db.execute("""
-                INSERT INTO mutasi (produk_id, jenis, jumlah, tanggal, catatan)
-                VALUES (?, 'masuk', ?, ?, 'Stok awal')
-            """, (cur.lastrowid, stok_awal, hari_ini()))
-
-        db.commit()
-        db.close()
         flash("Unit '" + data["nama"] + "' berhasil ditambahkan.", "sukses")
         return redirect(url_for("admin.daftar_unit"))
 
@@ -357,10 +428,8 @@ def tambah_unit():
 @bp.route("/unit/<int:unit_id>/edit", methods=["GET", "POST"])
 @login_required
 def edit_unit(unit_id):
-    db = get_db()
-    p = db.execute(SQL_UNIT + " WHERE p.id = ? GROUP BY p.id", (unit_id,)).fetchone()
+    p = satu_unit(unit_id)
     if p is None:
-        db.close()
         abort(404)
 
     if request.method == "POST":
@@ -369,28 +438,26 @@ def edit_unit(unit_id):
         foto_baru = None
         berkas = request.files.get("foto")
         if berkas and berkas.filename and not galat:
-            foto_baru = simpan_foto(berkas)
-            if foto_baru is None:
-                galat.append("Foto tidak valid. Gunakan file JPG, PNG, atau WEBP yang tidak rusak.")
+            foto_baru, alasan = simpan_foto(berkas)
+            if alasan:
+                galat.append(alasan)
 
         if galat:
-            db.close()
             for g in galat:
                 flash(g, "error")
             return render_template("admin/unit_form.html", p=p,
                                    isian=request.form, judul="Edit Unit")
 
-        gambar = foto_baru or p["gambar"]
-        db.execute("""
-            UPDATE produk
-            SET nama = ?, harga = ?, deskripsi = ?, baterai = ?, motor = ?,
-                jarak_tempuh = ?, kecepatan_maks = ?, gambar = ?
-            WHERE id = ?
-        """, (data["nama"], data["harga"], data["deskripsi"], data["baterai"],
-              data["motor"], data["jarak_tempuh"], data["kecepatan_maks"],
-              gambar, unit_id))
-        db.commit()
-        db.close()
+        try:
+            get_db().table("produk").update(
+                {**data, "gambar": foto_baru or p["gambar"]}
+            ).eq("id", unit_id).execute()
+        except Exception:
+            current_app.logger.exception("Gagal memperbarui unit %s", unit_id)
+            hapus_foto(foto_baru)
+            flash("Perubahan gagal disimpan ke database. Coba lagi sebentar lagi.", "error")
+            return render_template("admin/unit_form.html", p=p,
+                                   isian=request.form, judul="Edit Unit")
 
         if foto_baru:
             hapus_foto(p["gambar"])  # buang foto lama yang sudah diganti
@@ -398,70 +465,42 @@ def edit_unit(unit_id):
         flash("Unit '" + data["nama"] + "' berhasil diperbarui.", "sukses")
         return redirect(url_for("admin.daftar_unit"))
 
-    db.close()
     return render_template("admin/unit_form.html", p=p, isian=p, judul="Edit Unit")
 
 
 @bp.route("/unit/<int:unit_id>/hapus", methods=["POST"])
 @login_required
 def hapus_unit(unit_id):
-    db = get_db()
-    p = db.execute("SELECT * FROM produk WHERE id = ?", (unit_id,)).fetchone()
+    p = satu_unit(unit_id)
     if p is None:
-        db.close()
         abort(404)
 
-    terjual = db.execute(
-        "SELECT COUNT(*) FROM mutasi WHERE produk_id = ? AND jenis = 'keluar'",
-        (unit_id,)
-    ).fetchone()[0]
+    db = get_db()
+    terjual = db.table("mutasi").select("id").eq("produk_id", unit_id) \
+        .eq("jenis", "keluar").limit(1).execute().data
 
     if terjual:
-        db.close()
         flash("Unit ini sudah punya riwayat penjualan, jadi tidak bisa dihapus "
               "supaya laporan tetap akurat.", "error")
         return redirect(url_for("admin.daftar_unit"))
 
-    db.execute("DELETE FROM mutasi WHERE produk_id = ?", (unit_id,))
-    db.execute("DELETE FROM produk WHERE id = ?", (unit_id,))
-    db.commit()
-    db.close()
+    db.table("mutasi").delete().eq("produk_id", unit_id).execute()
+    db.table("produk").delete().eq("id", unit_id).execute()
 
     hapus_foto(p["gambar"])
     flash("Unit '" + p["nama"] + "' sudah dihapus.", "sukses")
     return redirect(url_for("admin.daftar_unit"))
 
+
 # ---------- Stok: penjualan dan restock ----------
-def baca_tanggal(teks):
-    """Memeriksa tanggal (format 2026-12-11). None kalau tidak valid atau di masa depan."""
-    try:
-        d = datetime.strptime((teks or "").strip(), "%Y-%m-%d").date()
-    except ValueError:
-        return None
-    if d.year < 2020 or d.isoformat() > hari_ini():
-        return None
-    return d.isoformat()
-
-
-def ambil_unit(db, unit_id):
-    """Mengambil satu unit beserta stoknya; 404 kalau tidak ada."""
-    p = db.execute(SQL_UNIT + " WHERE p.id = ? GROUP BY p.id", (unit_id,)).fetchone()
-    if p is None:
-        db.close()
-        abort(404)
-    return p
-
-
 @bp.route("/unit/<int:unit_id>/stok")
 @login_required
 def stok_unit(unit_id):
-    db = get_db()
-    p = ambil_unit(db, unit_id)
-    riwayat = db.execute("""
-        SELECT * FROM mutasi WHERE produk_id = ?
-        ORDER BY tanggal DESC, id DESC LIMIT 30
-    """, (unit_id,)).fetchall()
-    db.close()
+    p = satu_unit(unit_id)
+    if p is None:
+        abort(404)
+    riwayat = get_db().table("mutasi").select("*").eq("produk_id", unit_id) \
+        .order("tanggal", desc=True).order("id", desc=True).limit(30).execute().data
     return render_template("admin/unit_stok.html", p=p, riwayat=riwayat,
                            tanggal_default=hari_ini())
 
@@ -469,8 +508,9 @@ def stok_unit(unit_id):
 @bp.route("/unit/<int:unit_id>/jual", methods=["POST"])
 @login_required
 def catat_penjualan(unit_id):
-    db = get_db()
-    p = ambil_unit(db, unit_id)
+    p = satu_unit(unit_id)
+    if p is None:
+        abort(404)
 
     jumlah = angka(request.form.get("jumlah"), 1, 10000)
     harga = angka(request.form.get("harga"), 1, 1_000_000_000)
@@ -488,17 +528,14 @@ def catat_penjualan(unit_id):
         galat.append("Tanggal tidak valid (tidak boleh di masa depan).")
 
     if galat:
-        db.close()
         for g in galat:
             flash(g, "error")
         return redirect(url_for("admin.stok_unit", unit_id=unit_id))
 
-    db.execute("""
-        INSERT INTO mutasi (produk_id, jenis, jumlah, harga_satuan, tanggal, catatan)
-        VALUES (?, 'keluar', ?, ?, ?, ?)
-    """, (unit_id, jumlah, harga, tanggal, catatan))
-    db.commit()
-    db.close()
+    get_db().table("mutasi").insert({
+        "produk_id": unit_id, "jenis": "keluar", "jumlah": jumlah,
+        "harga_satuan": harga, "tanggal": tanggal, "catatan": catatan,
+    }).execute()
 
     sisa = p["stok"] - jumlah
     pesan = "Penjualan tercatat. Sisa stok: " + str(sisa) + " unit."
@@ -511,8 +548,9 @@ def catat_penjualan(unit_id):
 @bp.route("/unit/<int:unit_id>/restock", methods=["POST"])
 @login_required
 def catat_restock(unit_id):
-    db = get_db()
-    p = ambil_unit(db, unit_id)
+    p = satu_unit(unit_id)
+    if p is None:
+        abort(404)
 
     jumlah = angka(request.form.get("jumlah"), 1, 10000)
     tanggal = baca_tanggal(request.form.get("tanggal"))
@@ -525,17 +563,14 @@ def catat_restock(unit_id):
         galat.append("Tanggal tidak valid (tidak boleh di masa depan).")
 
     if galat:
-        db.close()
         for g in galat:
             flash(g, "error")
         return redirect(url_for("admin.stok_unit", unit_id=unit_id))
 
-    db.execute("""
-        INSERT INTO mutasi (produk_id, jenis, jumlah, tanggal, catatan)
-        VALUES (?, 'masuk', ?, ?, ?)
-    """, (unit_id, jumlah, tanggal, catatan))
-    db.commit()
-    db.close()
+    get_db().table("mutasi").insert({
+        "produk_id": unit_id, "jenis": "masuk", "jumlah": jumlah,
+        "tanggal": tanggal, "catatan": catatan,
+    }).execute()
 
     flash("Restock tercatat. Stok sekarang: " + str(p["stok"] + jumlah) + " unit.", "sukses")
     return redirect(url_for("admin.stok_unit", unit_id=unit_id))
@@ -546,25 +581,25 @@ def catat_restock(unit_id):
 def hapus_mutasi(mutasi_id):
     """Membatalkan satu catatan (misalnya salah input)."""
     db = get_db()
-    m = db.execute("SELECT * FROM mutasi WHERE id = ?", (mutasi_id,)).fetchone()
-    if m is None:
-        db.close()
+    data = db.table("mutasi").select("*").eq("id", mutasi_id).limit(1).execute().data
+    if not data:
+        abort(404)
+    m = data[0]
+
+    p = satu_unit(m["produk_id"])
+    if p is None:
         abort(404)
 
-    p = ambil_unit(db, m["produk_id"])
-
     if m["jenis"] == "masuk" and p["stok"] - m["jumlah"] < 0:
-        db.close()
         flash("Catatan restock ini tidak bisa dihapus karena stok akan menjadi minus "
               "(unit dari catatan ini sudah terjual).", "error")
         return redirect(url_for("admin.stok_unit", unit_id=m["produk_id"]))
 
-    db.execute("DELETE FROM mutasi WHERE id = ?", (mutasi_id,))
-    db.commit()
-    db.close()
+    db.table("mutasi").delete().eq("id", mutasi_id).execute()
 
     flash("Catatan dihapus. Stok disesuaikan otomatis.", "sukses")
     return redirect(url_for("admin.stok_unit", unit_id=m["produk_id"]))
+
 
 # ---------- Laporan PDF ----------
 @bp.route("/laporan")
@@ -609,41 +644,42 @@ def unduh_laporan():
     a, b = awal.isoformat(), akhir.isoformat()
     db = get_db()
 
-    penjualan = db.execute("""
-        SELECT m.tanggal, p.nama, m.jumlah, m.harga_satuan AS harga,
-               m.jumlah * m.harga_satuan AS total, m.catatan
-        FROM mutasi m JOIN produk p ON p.id = m.produk_id
-        WHERE m.jenis = 'keluar' AND m.tanggal BETWEEN ? AND ?
-        ORDER BY m.tanggal, m.id
-    """, (a, b)).fetchall()
+    mentah = ambil_semua(lambda: db.table("mutasi")
+                         .select("id,tanggal,jenis,jumlah,harga_satuan,catatan,produk(id,nama)")
+                         .gte("tanggal", a).lte("tanggal", b)
+                         .order("tanggal").order("id"))
+
+    penjualan = []
+    restock = []
+    ringkas = {}   # id unit -> {nama, jumlah, pemasukan}
+    for m in mentah:
+        nama = (m.get("produk") or {}).get("nama", "(unit dihapus)")
+        if m["jenis"] == "keluar":
+            harga = m["harga_satuan"] or 0
+            penjualan.append({"tanggal": m["tanggal"], "nama": nama, "jumlah": m["jumlah"],
+                              "harga": harga, "total": m["jumlah"] * harga,
+                              "catatan": m["catatan"]})
+            kunci = (m.get("produk") or {}).get("id", nama)
+            r = ringkas.setdefault(kunci, {"nama": nama, "jumlah": 0, "pemasukan": 0})
+            r["jumlah"] += m["jumlah"]
+            r["pemasukan"] += m["jumlah"] * harga
+        else:
+            restock.append({"tanggal": m["tanggal"], "nama": nama, "jumlah": m["jumlah"],
+                            "catatan": m["catatan"]})
 
     if len(penjualan) > 2000:
-        db.close()
         flash("Transaksi pada rentang ini terlalu banyak. Pilih rentang yang lebih pendek.", "error")
         return redirect(url_for("admin.laporan"))
 
-    terlaris = db.execute("""
-        SELECT p.nama, SUM(m.jumlah) AS jumlah, SUM(m.jumlah * m.harga_satuan) AS pemasukan
-        FROM mutasi m JOIN produk p ON p.id = m.produk_id
-        WHERE m.jenis = 'keluar' AND m.tanggal BETWEEN ? AND ?
-        GROUP BY p.id ORDER BY jumlah DESC, pemasukan DESC
-    """, (a, b)).fetchall()
-
-    restock = db.execute("""
-        SELECT m.tanggal, p.nama, m.jumlah, m.catatan
-        FROM mutasi m JOIN produk p ON p.id = m.produk_id
-        WHERE m.jenis = 'masuk' AND m.tanggal BETWEEN ? AND ?
-        ORDER BY m.tanggal, m.id
-    """, (a, b)).fetchall()
-
-    stok = db.execute(SQL_UNIT + " GROUP BY p.id ORDER BY p.nama").fetchall()
+    terlaris = sorted(ringkas.values(), key=lambda r: (-r["jumlah"], -r["pemasukan"]))
+    stok = sorted(semua_unit(), key=lambda u: u["nama"].lower())
 
     per = "hari" if (akhir - awal).days <= 31 else "bulan"
-    deret = deret_waktu(db, awal, akhir, per)
-    db.close()
+    deret = deret_waktu(awal, akhir, per)
 
     dicetak = datetime.now(WIB).strftime("%d-%m-%Y %H:%M") + " WIB"
     pdf = buat_laporan(awal, akhir, dicetak, deret, penjualan, terlaris, restock, stok)
 
     nama_file = "laporan-moto77_" + a + "_sd_" + b + ".pdf"
-    return send_file(pdf, mimetype="application/pdf", as_attachment=True, download_name=nama_file)
+    return send_file(pdf, mimetype="application/pdf", as_attachment=True,
+                     download_name=nama_file)

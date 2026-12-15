@@ -13,7 +13,7 @@
             <article class="kartu {% if p.stok <= 0 %}kartu-sold{% endif %}">
                 <div class="kartu-foto">
                     {% if p.gambar %}
-                    <img src="{{ url_for('static', filename='img/' + p.gambar) }}"
+                    <img src="{{ p.gambar | foto_url }}"
                          alt="{{ p.nama }}" class="kartu-gambar">
                     {% else %}
                     <div class="kartu-gambar kosong">Foto belum tersedia</div>

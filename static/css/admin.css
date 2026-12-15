@@ -519,3 +519,23 @@ body {
 .btn-admin.kecil + .btn-admin.kecil {
     margin-left: 8px;
 }
+
+/* Kotak keterangan grafik (Recharts) */
+.tooltip-grafik {
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.tooltip-grafik strong {
+    display: block;
+    margin-bottom: 2px;
+}
+
+.grafik-kotak .catatan {
+    margin-top: 0;
+}

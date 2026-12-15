@@ -1,38 +1,43 @@
 import os
+from datetime import timedelta
 from urllib.parse import quote
 
-from flask import Flask, render_template, abort
-from database import get_db, init_db
-from admin import bp as admin_bp, SQL_UNIT
+from flask import Flask, abort, render_template
+from httpx import HTTPError
+from postgrest import APIError
+
+from admin import bp as admin_bp
+from database import foto_url, satu_unit, semua_unit
 
 app = Flask(__name__)
 
-# Kunci rahasia untuk mengamankan sesi login.
-# Untuk sekarang memakai kunci sementara. Saat deploy, kita akan mengisinya
-# dengan kunci acak yang rahasia lewat pengaturan hosting.
-app.secret_key = os.environ.get("SECRET_KEY", "kunci-sementara-hanya-untuk-lokal")
+# Kunci rahasia untuk mengamankan sesi login. Diisi lewat file .env (jangan ditulis di sini).
+app.secret_key = os.environ.get("SECRET_KEY", "")
+if len(app.secret_key) < 32:
+    raise RuntimeError(
+        "SECRET_KEY di file .env belum diisi atau terlalu pendek (minimal 32 karakter). "
+        "Buat dengan: python -c \"import secrets; print(secrets.token_hex(32))\""
+    )
+
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+# Di server (HTTPS), isi COOKIE_AMAN=1 pada pengaturan hosting agar cookie login hanya lewat HTTPS
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("COOKIE_AMAN") == "1"
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=12)  # login otomatis berakhir
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # batas unggahan 8 MB
 
-# ====== GANTI DENGAN NOMOR WHATSAPP TOKO ======
-# Format: 62 + nomor tanpa angka 0 di depan, tanpa spasi dan tanpa tanda +
-# Contoh: 0812-3456-7890 menjadi 6281234567890
-NOMOR_WA = "6285731539901"
-# ===============================================
-
+# Nomor WhatsApp toko, diisi di file .env. Format: 62 + nomor tanpa angka 0 di depan,
+# tanpa spasi dan tanpa tanda +. Contoh: 0812-3456-7890 menjadi 6281234567890
+NOMOR_WA = os.environ.get("NOMOR_WA", "6285731539901").strip()
 # ====== DATA TOKO (ganti dengan data toko yang asli) ======
 TOKO = {
     "nama": "Moto 77",
-    "alamat": "Jl. Kis Mangunsarkoro, Tamansari, Kec. Bondowoso, Kabupaten Bondowoso, Jawa Timur 68216",
-    "jam_buka": "Senin - minggu: 08.00 - 20.00",
+    "alamat": "Jl. Kis Mangunsarkoro, Tamansari, Kec. Bondowoso, Kabupaten Bondowoso, Jawa Timur 68216, Bondowoso",
+    "jam_buka": "Senin - Minggu: 08.00 - 20.00",
     # Koordinat lokasi toko dari Google Maps. Angka di bawah hanya contoh (Monas, Jakarta).
-    "lat": -7.922160957906961,
-    "lng": 113.82671519735456,
+    "lat": -7.922698448554579,
+    "lng": 113.82691509541111
 }
 # ==========================================================
-
-# Membuat database saat aplikasi dijalankan
-init_db()
 
 # Memasang bagian admin
 app.register_blueprint(admin_bp)
@@ -65,23 +70,35 @@ def tgl(nilai):
         return nilai
 
 
+app.add_template_filter(foto_url, "foto_url")
+
+
+def cari_gambar_statis(nama_dasar):
+    """Mencari file static/img/<nama_dasar>.<ekstensi>. Mengembalikan nama file, atau None."""
+    folder = os.path.join(app.static_folder, "img")
+    for ekstensi in ("webp", "jpg", "jpeg", "png", "avif"):
+        nama = nama_dasar + "." + ekstensi
+        if os.path.isfile(os.path.join(folder, nama)):
+            return nama
+    return None
+
+
 @app.route("/")
 def beranda():
-    db = get_db()
-    unit = db.execute(SQL_UNIT + " GROUP BY p.id").fetchall()
-    db.close()
-
-    # Unit unggulan: yang tersedia, utamakan yang punya foto, lalu yang terbaru. Maksimal 3.
-    tersedia = [u for u in unit if u["stok"] > 0]
+    # Unit untuk beranda: yang tersedia, utamakan yang punya foto, lalu yang terbaru. Maksimal 6.
+    tersedia = [u for u in semua_unit() if u["stok"] > 0]
     tersedia.sort(key=lambda u: (not u["gambar"], -u["id"]))
-    return render_template("index.html", unggulan=tersedia[:3])
+    return render_template(
+        "index.html",
+        unggulan=tersedia[:6],
+        latar_landscape=cari_gambar_statis("latar_landscape"),
+        latar_potrait=cari_gambar_statis("latar_potrait"),
+    )
 
 
 @app.route("/katalog")
 def katalog():
-    db = get_db()
-    unit = db.execute(SQL_UNIT + " GROUP BY p.id").fetchall()
-    db.close()
+    unit = semua_unit()
 
     # Unit yang tersedia tampil di atas, yang SOLD di bawah.
     # Di tiap kelompok, unit terbaru lebih dulu.
@@ -91,10 +108,7 @@ def katalog():
 
 @app.route("/produk/<int:produk_id>")
 def detail_produk(produk_id):
-    db = get_db()
-    p = db.execute(SQL_UNIT + " WHERE p.id = ? GROUP BY p.id", (produk_id,)).fetchone()
-    db.close()
-
+    p = satu_unit(produk_id)
     if p is None:
         abort(404)  # produk tidak ditemukan
 
@@ -125,6 +139,14 @@ def kontak():
 def file_terlalu_besar(e):
     return ("<p>Ukuran file terlalu besar (maksimal 8 MB). "
             "<a href='javascript:history.back()'>Kembali</a></p>"), 413
+
+
+@app.errorhandler(APIError)
+@app.errorhandler(HTTPError)
+def database_bermasalah(e):
+    app.logger.exception("Supabase bermasalah")
+    return ("<p>Layanan sedang bermasalah. Silakan coba lagi beberapa saat lagi. "
+            "<a href='/'>Kembali ke beranda</a></p>"), 503
 
 
 if __name__ == "__main__":

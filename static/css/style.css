@@ -1004,3 +1004,435 @@ body:not(.halaman-beranda) main {
         transition: none !important;
     }
 }
+
+/* =========================================================
+   LANDING PAGE V2: warna biru muda + putih (mengikuti logo), hero foto, tab unit
+   ========================================================= */
+
+:root {
+    --hijau: #0369a1;          /* warna aksen utama (nama lama dipertahankan agar semua halaman ikut berubah) */
+    --hijau-tua: #075985;
+    --aksen-terang: #38bdf8;   /* aksen untuk latar gelap */
+    --aksen-pucat: #e0f2fe;
+    --navy: #0b1d2e;
+}
+
+body {
+    font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+/* Warna aksen di area gelap dan komponen lama */
+.nav-logo b,
+.footer-logo b {
+    color: var(--aksen-terang);
+}
+
+.footer a:hover {
+    color: var(--aksen-terang);
+}
+
+.cta {
+    background: linear-gradient(135deg, #075985, #0284c7);
+}
+
+.btn-terang {
+    background: white;
+    color: var(--navy);
+}
+
+.btn-terang:hover {
+    background: var(--aksen-pucat);
+}
+
+/* ---------- Hero ---------- */
+.lp-hero {
+    position: relative;
+    min-height: 100vh;
+    min-height: 100svh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    color: white;
+    background: linear-gradient(160deg, #0b1d2e 0%, #0c4a6e 60%, #0369a1 100%);
+}
+
+.lp-latar {
+    position: absolute;
+    inset: -25% 0 0 0;
+    will-change: transform;
+}
+
+.lp-latar picture,
+.lp-latar > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.lp-latar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 70% center;
+    display: block;
+}
+
+.lp-gradasi {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(90deg, rgba(5, 18, 32, 0.82) 0%, rgba(5, 18, 32, 0.5) 45%, rgba(5, 18, 32, 0.08) 100%),
+        linear-gradient(0deg, rgba(5, 18, 32, 0.85) 0%, rgba(5, 18, 32, 0) 38%);
+}
+
+.lp-isi {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding-top: 110px;
+    padding-bottom: 30px;
+}
+
+.lp-teks {
+    max-width: 620px;
+    will-change: transform;
+}
+
+.lp-kicker {
+    color: #7dd3fc;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    font-size: 0.8rem;
+    margin-bottom: 14px;
+}
+
+.lp-judul {
+    font-size: clamp(2.1rem, 5.4vw, 3.8rem);
+    line-height: 1.1;
+    font-weight: 800;
+    min-height: 2.3em;
+    margin-bottom: 16px;
+}
+
+.lp-judul .ketik {
+    color: #7dd3fc;
+}
+
+.lp-sub {
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 1.05rem;
+    max-width: 480px;
+    margin-bottom: 28px;
+}
+
+.lp-tombol {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.lp-tombol .btn {
+    border-radius: 999px;
+    padding: 13px 28px;
+}
+
+/* Bar statistik di bawah hero */
+.lp-statistik-wrap {
+    position: relative;
+    padding-bottom: 36px;
+    will-change: transform;
+}
+
+.lp-stat-judul {
+    font-size: 0.78rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #bae6fd;
+    margin-bottom: 12px;
+}
+
+.lp-statistik {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid rgba(255, 255, 255, 0.3);
+    padding-top: 18px;
+}
+
+.lp-stat {
+    padding: 0 22px;
+    border-left: 1px solid rgba(255, 255, 255, 0.3);
+    min-width: 0;
+}
+
+.lp-stat:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+
+.lp-stat-angka {
+    display: block;
+    font-size: clamp(1.5rem, 2.8vw, 2.2rem);
+    font-weight: 700;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.lp-stat-angka small {
+    font-size: 0.5em;
+    font-weight: 600;
+    color: #bae6fd;
+}
+
+.lp-stat-teks {
+    font-size: clamp(1.15rem, 2vw, 1.5rem);
+}
+
+.lp-stat-label {
+    display: block;
+    margin-top: 4px;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 0.85rem;
+}
+
+/* Animasi masuk hero (murni CSS, hanya jika pengguna tidak memilih "kurangi gerakan") */
+@media (prefers-reduced-motion: no-preference) {
+    .lp-teks > * {
+        animation: naik 0.8s ease backwards;
+    }
+
+    .lp-teks > :nth-child(2) { animation-delay: 0.1s; }
+    .lp-teks > :nth-child(3) { animation-delay: 0.2s; }
+    .lp-teks > :nth-child(4) { animation-delay: 0.3s; }
+}
+
+@media (max-width: 768px) {
+    .lp-latar img {
+        object-position: center;
+    }
+
+    .lp-gradasi {
+        background: linear-gradient(180deg, rgba(5, 18, 32, 0.35) 0%, rgba(5, 18, 32, 0.78) 100%);
+    }
+
+    .lp-isi {
+        align-items: flex-end;
+        padding-top: 100px;
+    }
+
+    .lp-judul {
+        min-height: 0;
+    }
+
+    .lp-statistik {
+        grid-template-columns: 1fr 1fr;
+        row-gap: 18px;
+    }
+
+    .lp-stat:nth-child(odd) {
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .lp-stat:nth-child(even) {
+        padding-left: 18px;
+    }
+}
+
+/* ---------- Bagian tab unit ---------- */
+.lp-unit-grid {
+    display: grid;
+    grid-template-columns: 0.9fr 1.1fr;
+    gap: 50px;
+    align-items: start;
+}
+
+.lp-h2 {
+    font-size: clamp(1.7rem, 3.4vw, 2.4rem);
+    line-height: 1.15;
+    color: var(--navy);
+    margin-bottom: 14px;
+}
+
+.lp-paragraf {
+    color: #475569;
+    margin-bottom: 28px;
+    max-width: 480px;
+}
+
+.lp-kartu-gelap {
+    background: var(--navy);
+    color: white;
+    border-radius: 24px;
+    padding: 28px;
+    max-width: 420px;
+}
+
+.lp-kartu-gelap h3 {
+    font-size: 1.5rem;
+    line-height: 1.2;
+    color: #7dd3fc;
+    margin-bottom: 8px;
+}
+
+.lp-kartu-gelap p {
+    color: rgba(255, 255, 255, 0.8);
+    margin-bottom: 18px;
+}
+
+.lp-tab-baris {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.lp-tab-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.lp-tab {
+    border: 1px solid #cbd5e1;
+    background: white;
+    color: #334155;
+    border-radius: 999px;
+    padding: 8px 16px;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.lp-tab:hover {
+    border-color: var(--hijau);
+}
+
+.lp-tab.aktif {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: white;
+}
+
+.lp-tab:focus-visible {
+    outline: 3px solid var(--aksen-terang);
+    outline-offset: 2px;
+}
+
+.lp-penghitung {
+    color: #64748b;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.lp-panel {
+    position: relative;
+    margin: 0;
+    border-radius: 24px;
+    overflow: hidden;
+    background: var(--aksen-pucat);
+}
+
+.lp-panel[hidden] {
+    display: none;
+}
+
+.lp-panel > img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+
+.lp-foto-kosong {
+    aspect-ratio: 4 / 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+}
+
+.lp-panel .label-sisa {
+    top: 16px;
+    left: 16px;
+}
+
+.lp-caption {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 16px;
+    border-radius: 16px;
+    color: white;
+    background: rgba(11, 29, 46, 0.74);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+
+.lp-caption strong {
+    display: block;
+    font-size: 1.05rem;
+}
+
+.lp-caption-harga {
+    display: block;
+    color: #7dd3fc;
+    font-weight: 700;
+}
+
+.lp-caption-spek {
+    display: block;
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.lp-caption .btn-kecil {
+    margin-top: 0;
+}
+
+.lp-semua {
+    margin-top: 14px;
+    text-align: right;
+}
+
+.lp-semua a {
+    color: var(--hijau);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.lp-semua a:hover {
+    text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .lp-panel.masuk {
+        animation: lp-masuk 0.45s ease;
+    }
+}
+
+@keyframes lp-masuk {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+}
+
+@media (max-width: 860px) {
+    .lp-unit-grid {
+        grid-template-columns: 1fr;
+        gap: 34px;
+    }
+}

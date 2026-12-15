@@ -7,7 +7,7 @@ venv_lama/
 
 # File rahasia (kunci Supabase). JANGAN diunggah.
 .env
-
+venv/
 # Foto unit yang diunggah admin lewat dashboard
 static/img/unit-*.jpg
 

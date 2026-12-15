@@ -57,7 +57,7 @@
 
     {% if p and p.gambar %}
     <div class="foto-sekarang">
-        <img src="{{ url_for('static', filename='img/' + p.gambar) }}" alt="Foto saat ini">
+        <img src="{{ p.gambar | foto_url }}" alt="Foto saat ini">
         <span>Foto saat ini. Pilih file baru hanya jika ingin menggantinya.</span>
     </div>
     {% endif %}

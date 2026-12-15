@@ -25,7 +25,7 @@
             <tr>
                 <td>
                     {% if u.gambar %}
-                    <img src="{{ url_for('static', filename='img/' + u.gambar) }}" alt="" class="thumb">
+                    <img src="{{ p.gambar | foto_url }}" alt="" class="thumb">
                     {% else %}
                     <div class="thumb kosong">-</div>
                     {% endif %}

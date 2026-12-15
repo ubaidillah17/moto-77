@@ -3,41 +3,125 @@
 {% block title %}Moto 77 - Toko Sepeda Listrik{% endblock %}
 
 {% block content %}
+{% set u0 = unggulan[0] if unggulan else none %}
 
-<section class="hero-parallax">
-    <div class="hero-latar" aria-hidden="true"></div>
+<section class="lp-hero">
+    <div class="lp-latar" aria-hidden="true">
+        {% if latar_landscape %}
+        <picture>
+            {% if latar_potrait %}
+            <source media="(max-width: 768px)" srcset="{{ url_for('static', filename='img/' + latar_potrait) }}">
+            {% endif %}
+            <img src="{{ url_for('static', filename='img/' + latar_landscape) }}" alt="" fetchpriority="high" decoding="async">
+        </picture>
+        {% elif latar_potrait %}
+        <img src="{{ url_for('static', filename='img/' + latar_potrait) }}" alt="" fetchpriority="high" decoding="async">
+        {% endif %}
+        <div class="lp-gradasi"></div>
+    </div>
 
-    <div class="container hero-isi">
-        <div class="hero-teks">
-            <p class="hero-kicker">Toko Sepeda Listrik</p>
-            <h1 class="hero-judul">
+    <div class="container lp-isi">
+        <div class="lp-teks">
+            <p class="lp-kicker">Toko Sepeda Listrik</p>
+            <h1 class="lp-judul">
                 Sepeda listrik untuk
                 <span class="ketik" aria-hidden="true"
-                      data-kata='["kuliah", "kerja", "keliling kota", "akhir pekan"]'></span>
+                      data-kata='["Aktivitas", "keliling kota", "akhir pekan"]'></span>
                 <span class="sr-only">semua aktivitasmu</span>
             </h1>
-            <p class="hero-sub">Hemat, ramah lingkungan, dan siap menemani aktivitas harianmu.</p>
-            <div class="hero-tombol">
-                <a href="{{ url_for('katalog') }}" class="btn">Lihat Katalog</a>
-                <a href="https://wa.me/{{ nomor_wa }}?text=Halo%20Moto%2077%2C%20saya%20ingin%20bertanya."
-                   target="_blank" rel="noopener" class="btn btn-garis">Tanya via WhatsApp</a>
+            <p class="lp-sub">Hemat, ramah lingkungan, dan siap menemani aktivitas harianmu. Pilih unitnya, lalu tanya langsung lewat WhatsApp.</p>
+            <div class="lp-tombol">
+                <a href="https://wa.me/{{ nomor_wa }}?text=Halo%20Moto%2077%2C%20saya%20ingin%20bertanya%20tentang%20sepeda%20listrik."
+                   target="_blank" rel="noopener" class="btn">Tanya via WhatsApp</a>
+                <a href="{{ url_for('katalog') }}" class="btn btn-garis">Lihat Katalog</a>
+            </div>
+        </div>
+    </div>
+
+    {% if u0 %}
+    <div class="container lp-statistik-wrap">
+        <p class="lp-stat-judul">Spesifikasi {{ u0.nama }}</p>
+        <div class="lp-statistik">
+            <div class="lp-stat">
+                <span class="lp-stat-angka"><b data-hitung="{{ u0.jarak_tempuh }}">{{ u0.jarak_tempuh }}</b> <small>km</small></span>
+                <span class="lp-stat-label">Jarak tempuh sekali charge</span>
+            </div>
+            <div class="lp-stat">
+                <span class="lp-stat-angka"><b data-hitung="{{ u0.kecepatan_maks }}">{{ u0.kecepatan_maks }}</b> <small>km/jam</small></span>
+                <span class="lp-stat-label">Kecepatan maksimal</span>
+            </div>
+            <div class="lp-stat">
+                <span class="lp-stat-angka lp-stat-teks">{{ u0.motor }}</span>
+                <span class="lp-stat-label">Daya motor</span>
+            </div>
+            <div class="lp-stat">
+                <span class="lp-stat-angka lp-stat-teks">{{ u0.baterai }}</span>
+                <span class="lp-stat-label">Baterai</span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+{% if unggulan %}
+<section class="sec lp-unit" id="unit">
+    <div class="container lp-unit-grid">
+
+        <div class="lp-unit-kiri" data-muncul>
+            <h2 class="lp-h2">Tenaga cerdas di setiap kayuhan.</h2>
+            <p class="lp-paragraf">Pilih sepeda listrik yang sesuai kebutuhanmu. Setiap unit kami tampilkan lengkap dengan spesifikasi baterai, motor, jarak tempuh, dan kecepatan maksimalnya, jadi kamu bisa membandingkan sebelum bertanya atau memesan.</p>
+
+            <div class="lp-kartu-gelap">
+                <h3>Masih bingung memilih?</h3>
+                <p>Ceritakan kebutuhanmu, kami bantu pilihkan unit yang paling cocok.</p>
+                <a href="https://wa.me/{{ nomor_wa }}?text=Halo%20Moto%2077%2C%20saya%20butuh%20rekomendasi%20sepeda%20listrik."
+                   target="_blank" rel="noopener" class="btn btn-terang">Minta rekomendasi</a>
             </div>
         </div>
 
-        <div class="hero-depan">
-            {% if unggulan and unggulan[0].gambar %}
-            <img src="{{ url_for('static', filename='img/' + unggulan[0].gambar) }}"
-                 alt="{{ unggulan[0].nama }}">
-            <span class="hero-label">{{ unggulan[0].nama }} | {{ unggulan[0].harga | rupiah }}</span>
-            {% else %}
-            <img src="{{ url_for('static', filename='img/moto77.png') }}" alt="Logo Moto 77"
-                 class="hero-logo" onerror="this.style.display='none'">
-            {% endif %}
+        <div class="lp-unit-kanan" data-muncul>
+            <div class="lp-tab-baris">
+                <div class="lp-tab-bar" role="tablist" aria-label="Pilih unit">
+                    {% for p in unggulan %}
+                    <button type="button" class="lp-tab{{ ' aktif' if loop.first }}" role="tab"
+                            id="tab-{{ loop.index }}" aria-controls="panel-{{ loop.index }}"
+                            aria-selected="{{ 'true' if loop.first else 'false' }}"
+                            tabindex="{{ '0' if loop.first else '-1' }}">{{ p.nama }}</button>
+                    {% endfor %}
+                </div>
+                <p class="lp-penghitung" aria-hidden="true"><span id="noUnit">01</span> / {{ '%02d' | format(unggulan | length) }}</p>
+            </div>
+
+            {% for p in unggulan %}
+            <figure class="lp-panel" role="tabpanel" id="panel-{{ loop.index }}"
+                    aria-labelledby="tab-{{ loop.index }}" {% if not loop.first %}hidden{% endif %}>
+                {% if p.gambar %}
+                <img src="{{ p.gambar | foto_url }}" alt="{{ p.nama }}" loading="lazy" decoding="async">
+                {% else %}
+                <div class="lp-foto-kosong">Foto belum tersedia</div>
+                {% endif %}
+                {% if p.stok <= 3 %}
+                <span class="label-sisa">Sisa {{ p.stok }} unit</span>
+                {% endif %}
+                <figcaption class="lp-caption">
+                    <div>
+                        <strong>{{ p.nama }}</strong>
+                        <span class="lp-caption-harga">{{ p.harga | rupiah }}</span>
+                        <span class="lp-caption-spek">{{ p.jarak_tempuh }} km | {{ p.kecepatan_maks }} km/jam | {{ p.motor }}</span>
+                    </div>
+                    <a href="{{ url_for('detail_produk', produk_id=p.id) }}" class="btn btn-kecil btn-terang">Lihat Detail</a>
+                </figcaption>
+            </figure>
+            {% endfor %}
+
+            <noscript><style>.lp-panel[hidden]{display:block !important;margin-bottom:16px}</style></noscript>
+            <p class="lp-semua"><a href="{{ url_for('katalog') }}">Lihat semua unit &rarr;</a></p>
         </div>
     </div>
 </section>
+{% endif %}
 
-<section class="sec">
+<section class="sec sec-abu">
     <div class="container">
         <h2 class="sec-judul" data-muncul>Kenapa Moto 77?</h2>
         <p class="sec-sub" data-muncul>Beli sepeda listrik tanpa bingung dan tanpa was-was.</p>
@@ -62,52 +146,11 @@
     </div>
 </section>
 
-{% if unggulan %}
-<section class="sec sec-abu">
-    <div class="container">
-        <h2 class="sec-judul" data-muncul>Unit unggulan</h2>
-        <p class="sec-sub" data-muncul>Unit yang saat ini tersedia di toko kami.</p>
-
-        <div class="grid-produk">
-            {% for p in unggulan %}
-            <article class="kartu" data-muncul>
-                <div class="kartu-foto">
-                    {% if p.gambar %}
-                    <img src="{{ url_for('static', filename='img/' + p.gambar) }}"
-                         alt="{{ p.nama }}" class="kartu-gambar">
-                    {% else %}
-                    <div class="kartu-gambar kosong">Foto belum tersedia</div>
-                    {% endif %}
-                    {% if p.stok <= 3 %}
-                    <span class="label-sisa">Sisa {{ p.stok }} unit</span>
-                    {% endif %}
-                </div>
-                <div class="kartu-isi">
-                    <h3>{{ p.nama }}</h3>
-                    <p class="harga">{{ p.harga | rupiah }}</p>
-                    <ul class="spek">
-                        <li>Jarak tempuh: {{ p.jarak_tempuh }} km</li>
-                        <li>Kecepatan maks: {{ p.kecepatan_maks }} km/jam</li>
-                    </ul>
-                    <a href="{{ url_for('detail_produk', produk_id=p.id) }}" class="btn btn-kecil">Lihat Detail</a>
-                </div>
-            </article>
-            {% endfor %}
-        </div>
-
-        <p class="tengah" data-muncul>
-            <a href="{{ url_for('katalog') }}" class="btn btn-garis-gelap">Lihat semua unit</a>
-        </p>
-    </div>
-</section>
-{% endif %}
-
 <section class="cta">
     <div class="container cta-isi" data-muncul>
-        <h2>Masih ragu memilih?</h2>
-        <p>Ceritakan kebutuhanmu, kami bantu pilihkan sepeda listrik yang paling cocok.</p>
-        <a href="https://wa.me/{{ nomor_wa }}?text=Halo%20Moto%2077%2C%20saya%20butuh%20rekomendasi%20sepeda%20listrik."
-           target="_blank" rel="noopener" class="btn btn-putih">Minta Rekomendasi via WhatsApp</a>
+        <h2>Siap menemukan sepeda listrikmu?</h2>
+        <p>Lihat semua unit yang tersedia, atau ngobrol langsung dengan kami.</p>
+        <a href="{{ url_for('katalog') }}" class="btn btn-putih">Lihat Katalog</a>
     </div>
 </section>
 

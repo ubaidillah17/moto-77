@@ -10,7 +10,7 @@
         <div class="detail">
             <div class="detail-gambar {% if p.stok <= 0 %}sold{% endif %}">
                 {% if p.gambar %}
-                <img src="{{ url_for('static', filename='img/' + p.gambar) }}" alt="{{ p.nama }}">
+                <img src="{{ p.gambar | foto_url }}" alt="{{ p.nama }}">
                 {% else %}
                 <div class="gambar-kosong">Foto belum tersedia</div>
                 {% endif %}

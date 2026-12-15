@@ -45,8 +45,9 @@
     </div>
 </div>
 
-<div class="grafik-kotak">
-        <canvas id="grafikStok" data-grafik='{{ grafik | tojson }}'></canvas>
+<div class="grafik-kotak" id="grafikStok" data-grafik='{{ grafik | tojson }}'
+     role="img" aria-label="Grafik batang unit masuk dan unit terjual pada rentang waktu yang dipilih">
+    <p class="catatan">Memuat grafik...</p>
 </div>
 
 {% if grafik.total_masuk == 0 and grafik.total_keluar == 0 %}
@@ -54,37 +55,75 @@
 {% endif %}
 
 <a href="{{ url_for('admin.daftar_unit') }}" class="btn-admin kecil">Kelola Unit</a>
-
 <a href="{{ url_for('admin.laporan') }}" class="btn-admin kecil">Unduh Laporan PDF</a>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-is@18.3.1/umd/react-is.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/recharts@3.10.1/umd/Recharts.js"></script>
 <script>
-    const kanvas = document.getElementById('grafikStok');
-    const data = JSON.parse(kanvas.dataset.grafik);
+    (function () {
+        var wadah = document.getElementById('grafikStok');
+        if (!wadah) { return; }
 
-    if (typeof Chart === 'undefined') {
-        kanvas.outerHTML = '<p class="catatan">Grafik tidak dapat dimuat. Periksa koneksi internet lalu muat ulang halaman.</p>';
-    } else {
-        new Chart(kanvas, {
-            type: 'bar',
-            data: {
-                labels: data.label,
-                datasets: [
-                    { label: 'Unit masuk (restock)', data: data.masuk, backgroundColor: '#16a34a' },
-                    { label: 'Unit keluar (terjual)', data: data.keluar, backgroundColor: '#f97316' }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: { beginAtZero: true, ticks: { precision: 0 } }
-                },
-                plugins: {
-                    legend: { position: 'bottom' }
-                }
+        function tampilGalat() {
+            wadah.innerHTML = '<p class="catatan">Grafik tidak dapat dimuat. ' +
+                'Periksa koneksi internet lalu muat ulang halaman.</p>';
+        }
+
+        if (!window.React || !window.ReactDOM || !window.ReactIs || !window.Recharts) {
+            tampilGalat();
+            return;
+        }
+
+        try {
+            var h = React.createElement;
+            var R = Recharts;
+            var d = JSON.parse(wadah.dataset.grafik);
+
+            // Animasi dimatikan kalau pengguna memilih "kurangi gerakan"
+            var gerak = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            function rupiah(n) {
+                return 'Rp ' + Math.round(n).toLocaleString('id-ID');
             }
-        });
-    }
+
+            // Satu objek per hari/bulan: { label, masuk, keluar, pemasukan }
+            var baris = d.label.map(function (nama, i) {
+                return { label: nama, masuk: d.masuk[i], keluar: d.keluar[i], pemasukan: d.pemasukan[i] };
+            });
+
+            // Kotak keterangan yang muncul saat grafik disentuh atau diarahkan kursor
+            function KeteranganGrafik(props) {
+                if (!props.active || !props.payload || !props.payload.length) { return null; }
+                var x = props.payload[0].payload;
+                return h('div', { className: 'tooltip-grafik' },
+                    h('strong', null, x.label),
+                    h('div', null, 'Unit masuk: ' + x.masuk),
+                    h('div', null, 'Unit terjual: ' + x.keluar),
+                    h('div', null, 'Pemasukan: ' + rupiah(x.pemasukan))
+                );
+            }
+
+            var grafik = h(R.ResponsiveContainer, { width: '100%', height: '100%' },
+                h(R.BarChart, { data: baris, margin: { top: 8, right: 8, left: 0, bottom: 0 } },
+                    h(R.CartesianGrid, { strokeDasharray: '3 3', vertical: false }),
+                    h(R.XAxis, { dataKey: 'label', tick: { fontSize: 12 }, minTickGap: 8 }),
+                    h(R.YAxis, { allowDecimals: false, width: 34, tick: { fontSize: 12 } }),
+                    h(R.Tooltip, { content: h(KeteranganGrafik), cursor: { fill: 'rgba(0,0,0,0.05)' } }),
+                    h(R.Legend, { verticalAlign: 'bottom', height: 28, itemSorter: null }),
+                    h(R.Bar, { dataKey: 'masuk', name: 'Unit masuk (restock)', fill: '#16a34a',
+                               radius: [4, 4, 0, 0], isAnimationActive: gerak }),
+                    h(R.Bar, { dataKey: 'keluar', name: 'Unit keluar (terjual)', fill: '#f97316',
+                               radius: [4, 4, 0, 0], isAnimationActive: gerak })
+                )
+            );
+
+            ReactDOM.createRoot(wadah).render(grafik);
+        } catch (galat) {
+            console.error(galat);
+            tampilGalat();
+        }
+    })();
 </script>
 {% endblock %}
