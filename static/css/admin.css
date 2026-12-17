@@ -539,3 +539,14 @@ body {
 .grafik-kotak .catatan {
     margin-top: 0;
 }
+
+/* Pilihan merek di form unit */
+.form-unit select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-family: inherit;
+    background: white;
+}

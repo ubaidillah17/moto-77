@@ -12,6 +12,17 @@
     <label for="nama">Nama unit</label>
     <input type="text" id="nama" name="nama" maxlength="100" required
            value="{{ isian.nama or '' }}">
+    
+    <label for="merek">Merek</label>
+    <select id="merek" name="merek" required>
+        <option value="">Pilih merek</option>
+        {% for merek in ["Uwinfly", "Pacific", "GODA", "Agathos", "Semoli", "Exotic"] %}
+        <option value="{{ merek }}"
+            {% if isian.merek == merek %}selected{% endif %}>
+            {{ merek }}
+        </option>
+        {% endfor %}
+    </select>
 
     <label for="harga">Harga (Rp, angka saja tanpa titik)</label>
     <input type="number" id="harga" name="harga" min="1" step="1" required

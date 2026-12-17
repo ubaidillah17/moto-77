@@ -22,6 +22,7 @@
 
     <div class="container lp-isi">
         <div class="lp-teks">
+            <a href="#diskon" class="lp-diskon-pil"><span class="titik"></span>Diskon setiap hari</a>
             <p class="lp-kicker">Toko Sepeda Listrik</p>
             <h1 class="lp-judul">
                 Sepeda listrik untuk
@@ -61,6 +62,26 @@
         </div>
     </div>
     {% endif %}
+</section>
+
+<section class="promo-harian">
+    <div class="container">
+        <span class="promo-label">PROMO MOTO 77</span>
+        <h2>Diskon Setiap Hari!</h2>
+        <p>Nikmati penawaran menarik setiap hari untuk pembelian sepeda listrik.</p>
+    </div>
+</section>
+
+<section class="lp-diskon" id="diskon">
+    <div class="container lp-diskon-isi" data-muncul>
+        <div>
+            <p class="lp-diskon-kecil">Promo</p>
+            <h2>Diskon setiap hari</h2>
+            <p>Besaran diskonnya kami rahasiakan. Hubungi kami lewat WhatsApp untuk tahu diskon hari ini.</p>
+        </div>
+        <a href="https://wa.me/{{ nomor_wa }}?text=Halo%20Moto%2077%2C%20saya%20ingin%20tahu%20diskon%20hari%20ini."
+           target="_blank" rel="noopener" class="btn btn-terang">Tanya diskon hari ini</a>
+    </div>
 </section>
 
 {% if unggulan %}

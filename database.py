@@ -16,6 +16,10 @@ SUPABASE_SECRET_KEY = (os.getenv("SUPABASE_SECRET_KEY") or "").strip()
 
 BUCKET = "unit-foto"
 
+# Daftar merek yang tampil di katalog dan di form admin.
+# Untuk menambah merek baru, tambahkan namanya di sini lalu simpan ke GitHub.
+DAFTAR_MEREK = ["Uwinfly", "Pacific", "GODA", "Agathos", "Semoli", "Exotic"]
+
 if not SUPABASE_URL or not SUPABASE_SECRET_KEY:
     raise RuntimeError(
         "Konfigurasi Supabase belum lengkap. Pastikan "

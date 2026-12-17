@@ -13,7 +13,7 @@ from httpx import HTTPError
 from postgrest import APIError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from database import (BUCKET, WIB, ambil_semua, get_db, hari_ini, satu_unit, semua_unit)
+from database import (BUCKET, DAFTAR_MEREK, WIB, ambil_semua, get_db, hari_ini, satu_unit, semua_unit)
 from laporan import buat_laporan
 
 # Tolak gambar dengan jumlah piksel yang tidak masuk akal (gambar "bom")
@@ -24,6 +24,15 @@ warnings.simplefilter("error", Image.DecompressionBombWarning)
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 FORMAT_DIIZINKAN = {"JPEG", "PNG", "WEBP"}
+
+DAFTAR_MEREK = [
+    "Uwinfly",
+    "Pacific",
+    "GODA",
+    "Agathos",
+    "Semoli",
+    "Exotic",
+]
 
 # ---------- Penjaga: hanya admin yang sudah login ----------
 def login_required(view):
@@ -126,6 +135,10 @@ def baca_form(form):
     if not nama or len(nama) > 100:
         galat.append("Nama unit wajib diisi (maksimal 100 karakter).")
 
+    merek = form.get("merek", "").strip()
+    if merek not in DAFTAR_MEREK:
+        galat.append("Silakan pilih merek yang tersedia.")
+
     harga = angka(form.get("harga"), 1, 1_000_000_000)
     if harga is None:
         galat.append("Harga harus angka bulat lebih dari 0, tanpa titik atau koma.")
@@ -151,7 +164,7 @@ def baca_form(form):
         galat.append("Deskripsi terlalu panjang (maksimal 1000 karakter).")
 
     data = {
-        "nama": nama, "harga": harga, "deskripsi": deskripsi,
+        "nama": nama, "merek": merek, "harga": harga, "deskripsi": deskripsi,
         "baterai": baterai, "motor": motor,
         "jarak_tempuh": jarak, "kecepatan_maks": kecepatan,
     }

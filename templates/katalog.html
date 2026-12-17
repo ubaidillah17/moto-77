@@ -8,40 +8,59 @@
         <h1 class="judul-halaman">Katalog Sepeda Listrik</h1>
         <p class="sub-judul">Pilih sepeda listrik yang sesuai kebutuhanmu.</p>
 
-        <div class="grid-produk">
-            {% for p in produk %}
-            <article class="kartu {% if p.stok <= 0 %}kartu-sold{% endif %}">
-                <div class="kartu-foto">
-                    {% if p.gambar %}
-                    <img src="{{ p.gambar | foto_url }}"
-                         alt="{{ p.nama }}" class="kartu-gambar">
-                    {% else %}
-                    <div class="kartu-gambar kosong">Foto belum tersedia</div>
-                    {% endif %}
-
-                    {% if p.stok <= 0 %}
-                    <span class="label-sold">SOLD</span>
-                    {% elif p.stok <= 3 %}
-                    <span class="label-sisa">Sisa {{ p.stok }} unit</span>
-                    {% endif %}
-                </div>
-
-                <div class="kartu-isi">
-                    <h3>{{ p.nama }}</h3>
-                    <p class="harga">{{ p.harga | rupiah }}</p>
-                    <ul class="spek">
-                        <li>Baterai: {{ p.baterai }}</li>
-                        <li>Motor: {{ p.motor }}</li>
-                        <li>Jarak tempuh: {{ p.jarak_tempuh }} km</li>
-                        <li>Kecepatan maks: {{ p.kecepatan_maks }} km/jam</li>
-                    </ul>
-                    <a href="{{ url_for('detail_produk', produk_id=p.id) }}" class="btn btn-kecil">Lihat Detail</a>
-                </div>
-            </article>
-            {% else %}
-            <p>Belum ada produk.</p>
+        {% if chip %}
+        <nav class="merek-bar" aria-label="Pilih merek">
+            <a href="{{ url_for('katalog') }}" class="merek-chip{{ ' aktif' if not pilih }}"
+               {% if not pilih %}aria-current="page"{% endif %}>Semua <span>{{ total }}</span></a>
+            {% for nama, n in chip %}
+            <a href="{{ url_for('katalog', merek=nama) }}" class="merek-chip{{ ' aktif' if nama == pilih }}"
+               {% if nama == pilih %}aria-current="page"{% endif %}>{{ nama }} <span>{{ n }}</span></a>
             {% endfor %}
+        </nav>
+        {% endif %}
+
+        {% for nama, isi in kelompok %}
+        <div class="merek-kelompok">
+            {% if not pilih %}
+            <h2 class="merek-judul">{{ nama }} <small>{{ isi | length }} unit</small></h2>
+            {% endif %}
+
+            <div class="grid-produk">
+                {% for p in isi %}
+                <article class="kartu {% if p.stok <= 0 %}kartu-sold{% endif %}">
+                    <div class="kartu-foto">
+                        {% if p.gambar %}
+                        <img src="{{ p.gambar | foto_url }}" alt="{{ p.nama }}" class="kartu-gambar">
+                        {% else %}
+                        <div class="kartu-gambar kosong">Foto belum tersedia</div>
+                        {% endif %}
+
+                        {% if p.stok <= 0 %}
+                        <span class="label-sold">SOLD</span>
+                        {% elif p.stok <= 3 %}
+                        <span class="label-sisa">Sisa {{ p.stok }} unit</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="kartu-isi">
+                        {% if p.merek %}<p class="kartu-merek">{{ p.merek }}</p>{% endif %}
+                        <h3>{{ p.nama }}</h3>
+                        <p class="harga">{{ p.harga | rupiah }}</p>
+                        <ul class="spek">
+                            <li>Baterai: {{ p.baterai }}</li>
+                            <li>Motor: {{ p.motor }}</li>
+                            <li>Jarak tempuh: {{ p.jarak_tempuh }} km</li>
+                            <li>Kecepatan maks: {{ p.kecepatan_maks }} km/jam</li>
+                        </ul>
+                        <a href="{{ url_for('detail_produk', produk_id=p.id) }}" class="btn btn-kecil">Lihat Detail</a>
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
         </div>
+        {% else %}
+        <p>Belum ada produk{% if pilih %} untuk merek {{ pilih }}{% endif %}.</p>
+        {% endfor %}
     </div>
 </section>
 {% endblock %}

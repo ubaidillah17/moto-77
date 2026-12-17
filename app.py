@@ -1,13 +1,14 @@
 import os
+from database import foto_url, satu_unit, semua_unit
 from datetime import timedelta
 from urllib.parse import quote
 
-from flask import Flask, abort, render_template
+from flask import Flask, abort, render_template, request
 from httpx import HTTPError
 from postgrest import APIError
 
 from admin import bp as admin_bp
-from database import foto_url, satu_unit, semua_unit
+from database import DAFTAR_MEREK, foto_url, satu_unit, semua_unit
 
 app = Flask(__name__)
 
@@ -28,6 +29,14 @@ app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # batas unggahan 8 MB
 # Nomor WhatsApp toko, diisi di file .env. Format: 62 + nomor tanpa angka 0 di depan,
 # tanpa spasi dan tanpa tanda +. Contoh: 0812-3456-7890 menjadi 6281234567890
 NOMOR_WA = os.environ.get("NOMOR_WA", "6285731539901").strip()
+DAFTAR_MEREK = [
+    "Uwinfly",
+    "Pacific",
+    "GODA",
+    "Agathos",
+    "Semoli",
+    "Exotic",
+]
 # ====== DATA TOKO (ganti dengan data toko yang asli) ======
 TOKO = {
     "nama": "Moto 77",
@@ -51,7 +60,7 @@ def buat_link_wa(pesan):
 @app.context_processor
 def sisipkan_data_umum():
     """Membuat fungsi/data ini bisa dipakai di semua template."""
-    return {"nomor_wa": NOMOR_WA, "buat_link_wa": buat_link_wa, "toko": TOKO}
+    return {"nomor_wa": NOMOR_WA, "buat_link_wa": buat_link_wa, "toko": TOKO, "daftar_merek": DAFTAR_MEREK}
 
 
 @app.template_filter("rupiah")
@@ -96,14 +105,45 @@ def beranda():
     )
 
 
+DAFTAR_MEREK = [
+    "Uwinfly",
+    "Pacific",
+    "GODA",
+    "Agathos",
+    "Semoli",
+    "Exotic",
+]
+
 @app.route("/katalog")
 def katalog():
     unit = semua_unit()
 
-    # Unit yang tersedia tampil di atas, yang SOLD di bawah.
-    # Di tiap kelompok, unit terbaru lebih dulu.
-    produk = sorted(unit, key=lambda u: (u["stok"] <= 0, -u["id"]))
-    return render_template("katalog.html", produk=produk)
+    # Filter merek dari alamat, misalnya /katalog?merek=Pacific. Nilai yang tidak dikenal diabaikan.
+    pilih = request.args.get("merek", "")
+    if pilih not in DAFTAR_MEREK:
+        pilih = ""
+
+    # Di tiap merek: unit yang tersedia di atas, yang SOLD di bawah, lalu yang terbaru dulu.
+    urutan = lambda u: (u["stok"] <= 0, -u["id"])
+
+    if pilih:
+        isi = sorted([u for u in unit if u["merek"] == pilih], key=urutan)
+        kelompok = [(pilih, isi)] if isi else []
+    else:
+        kelompok = []
+        for merek in DAFTAR_MEREK:
+            isi = sorted([u for u in unit if u["merek"] == merek], key=urutan)
+            if isi:
+                kelompok.append((merek, isi))
+        lainnya = sorted([u for u in unit if u["merek"] not in DAFTAR_MEREK], key=urutan)
+        if lainnya:
+            kelompok.append(("Lainnya", lainnya))
+
+    # Tombol filter: hanya merek yang punya unit
+    chip = [(m, sum(1 for u in unit if u["merek"] == m)) for m in DAFTAR_MEREK]
+    chip = [(m, n) for m, n in chip if n]
+
+    return render_template("katalog.html", kelompok=kelompok, chip=chip, pilih=pilih, total=len(unit))
 
 
 @app.route("/produk/<int:produk_id>")
