@@ -1601,3 +1601,16 @@ body {
     text-transform: uppercase;
     margin-bottom: 2px;
 }
+
+/* Logo berbentuk lebar: tinggi tetap, lebar mengikuti */
+.nav-logo img {
+    width: auto;
+    height: 34px;
+    max-width: 150px;
+}
+
+.footer-logo img {
+    width: auto;
+    height: 40px;
+    max-width: 200px;
+}
