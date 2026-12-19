@@ -1614,3 +1614,73 @@ body {
     height: 40px;
     max-width: 200px;
 }
+
+/* =========================================================
+   LOGO BARU (tulisan hitam): navbar putih, footer dengan alas putih untuk logo
+   ========================================================= */
+
+/* Navbar kapsul terang */
+.nav-pill {
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+}
+
+.nav-pill.menyusut {
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.2);
+}
+
+.nav-logo img {
+    width: auto;
+    height: 36px;
+    max-width: 160px;
+    object-fit: contain;
+}
+
+.nav-menu a {
+    color: #334155;
+}
+
+.nav-menu a:hover,
+.nav-menu a.aktif {
+    background: rgba(3, 105, 161, 0.1);
+    color: #075985;
+}
+
+.nav-menu a.nav-cta {
+    background: var(--hijau);
+    color: white;
+}
+
+.nav-menu a.nav-cta:hover {
+    background: var(--hijau-tua);
+    color: white;
+}
+
+.nav-toggle {
+    background: rgba(15, 23, 42, 0.07);
+}
+
+.nav-toggle span {
+    background: #0f172a;
+}
+
+@media (max-width: 760px) {
+    .nav-menu {
+        background: rgba(255, 255, 255, 0.98);
+        border: 1px solid rgba(15, 23, 42, 0.1);
+        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18);
+    }
+}
+
+/* Footer gelap: logo hitam diberi alas putih */
+.footer-logo img {
+    width: auto;
+    height: 56px;
+    max-width: 220px;
+    padding: 8px 14px;
+    background: white;
+    border-radius: 12px;
+    object-fit: contain;
+}
